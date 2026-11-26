@@ -1,0 +1,254 @@
+package com.hat.apbasesmod;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+
+/**
+ * Comandos de eventos.
+ * Cualquiera puede usar /event list e /event info; el resto es solo para operadores.
+ */
+@EventBusSubscriber(modid = APBasesMod.MODID)
+public class EventCommands {
+    private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,24}");
+    private static final int MAX_DESCRIPTION = 60;
+
+    // Sugiere los nombres de eventos existentes al apretar Tab.
+    private static final SuggestionProvider<CommandSourceStack> EVENT_NAMES = (ctx, builder) ->
+            SharedSuggestionProvider.suggest(
+                    EventsData.get(ctx.getSource().getServer()).all().stream().map(ServerEvent::getName),
+                    builder);
+
+    private static boolean isOp(CommandSourceStack source) {
+        return source.hasPermission(2);
+    }
+
+    // Se crea uno nuevo en cada llamada porque los "builders" de Brigadier son mutables
+    // y cada rama del comando necesita el suyo.
+    private static RequiredArgumentBuilder<CommandSourceStack, String> nameArg() {
+        return Commands.argument("name", StringArgumentType.word()).suggests(EVENT_NAMES);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+
+        dispatcher.register(Commands.literal("event")
+                // --- Para todos ---
+                .then(Commands.literal("list").executes(EventCommands::list))
+                .then(Commands.literal("info").then(nameArg().executes(EventCommands::info)))
+
+                // --- Solo operadores ---
+                .then(Commands.literal("create").requires(EventCommands::isOp)
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .executes(EventCommands::create)))
+                .then(Commands.literal("delete").requires(EventCommands::isOp)
+                        .then(nameArg().executes(EventCommands::delete)))
+                .then(Commands.literal("describe").requires(EventCommands::isOp)
+                        .then(nameArg().then(Commands.argument("text", StringArgumentType.greedyString())
+                                .executes(EventCommands::describe))))
+                .then(Commands.literal("start").requires(EventCommands::isOp)
+                        .then(nameArg().executes(ctx -> setActive(ctx, true))))
+                .then(Commands.literal("stop").requires(EventCommands::isOp)
+                        .then(nameArg().executes(ctx -> setActive(ctx, false))))
+                .then(Commands.literal("prize").requires(EventCommands::isOp)
+                        .then(Commands.literal("coins").then(nameArg()
+                                .then(Commands.argument("amount", LongArgumentType.longArg(1))
+                                        .executes(EventCommands::prizeCoins))))
+                        .then(Commands.literal("item").then(nameArg().executes(EventCommands::prizeItem)))
+                        .then(Commands.literal("clear").then(nameArg().executes(EventCommands::prizeClear))))
+                .then(Commands.literal("award").requires(EventCommands::isOp)
+                        .then(nameArg().then(Commands.argument("target", EntityArgument.player())
+                                .executes(EventCommands::award)))));
+    }
+
+    /** Busca el evento del argumento "name". Si no existe, avisa y devuelve null. */
+    private static ServerEvent findOrFail(CommandContext<CommandSourceStack> ctx) {
+        String name = StringArgumentType.getString(ctx, "name");
+        ServerEvent event = EventsData.get(ctx.getSource().getServer()).find(name);
+        if (event == null) {
+            ctx.getSource().sendFailure(Component.literal("No existe el evento " + name + "."));
+        }
+        return event;
+    }
+
+    // --- Para todos ---
+
+    private static int list(CommandContext<CommandSourceStack> ctx) {
+        boolean op = isOp(ctx.getSource());
+        List<String> names = new ArrayList<>();
+        for (ServerEvent e : EventsData.get(ctx.getSource().getServer()).all()) {
+            if (e.isActive() || op) { // los inactivos solo los ven los operadores
+                names.add(e.getName() + (e.isActive() ? " (activo)" : " (inactivo)"));
+            }
+        }
+        String message = names.isEmpty() ? "No hay eventos." : "Eventos: " + String.join(", ", names);
+        ctx.getSource().sendSuccess(() -> Component.literal(message), false);
+        return names.size();
+    }
+
+    private static int info(CommandContext<CommandSourceStack> ctx) {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        if (!event.isActive() && !isOp(ctx.getSource())) {
+            ctx.getSource().sendFailure(Component.literal("No existe el evento " + event.getName() + "."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("== " + event.getName() + " =="), false);
+        for (String line : event.infoLines()) {
+            ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+        }
+        return 1;
+    }
+
+    // --- Solo operadores ---
+
+    private static int create(CommandContext<CommandSourceStack> ctx) {
+        String name = StringArgumentType.getString(ctx, "name");
+        if (!NAME_PATTERN.matcher(name).matches()) {
+            ctx.getSource().sendFailure(Component.literal(
+                    "El nombre debe tener entre 3 y 24 caracteres (letras, números o _)."));
+            return 0;
+        }
+        if (EventsData.get(ctx.getSource().getServer()).create(name) == null) {
+            ctx.getSource().sendFailure(Component.literal("Ya existe un evento con ese nombre."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(
+                "Evento " + name + " creado (inactivo). Agregale premios y activalo con /event start."), true);
+        return 1;
+    }
+
+    private static int delete(CommandContext<CommandSourceStack> ctx) {
+        String name = StringArgumentType.getString(ctx, "name");
+        if (!EventsData.get(ctx.getSource().getServer()).delete(name)) {
+            ctx.getSource().sendFailure(Component.literal("No existe el evento " + name + "."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Evento " + name + " eliminado."), true);
+        return 1;
+    }
+
+    private static int describe(CommandContext<CommandSourceStack> ctx) {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        String text = StringArgumentType.getString(ctx, "text");
+        if (text.length() > MAX_DESCRIPTION) {
+            text = text.substring(0, MAX_DESCRIPTION);
+        }
+        event.setDescription(text);
+        EventsData.get(ctx.getSource().getServer()).setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Descripción actualizada."), true);
+        return 1;
+    }
+
+    private static int setActive(CommandContext<CommandSourceStack> ctx, boolean active) {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        event.setActive(active);
+        EventsData.get(ctx.getSource().getServer()).setDirty();
+        if (active) {
+            ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(
+                    Component.literal("¡Comenzó el evento " + event.getName() + "! Mirá los premios en /infomenu."),
+                    false);
+        } else {
+            ctx.getSource().sendSuccess(() -> Component.literal("Evento " + event.getName() + " detenido."), true);
+        }
+        return 1;
+    }
+
+    private static int prizeCoins(CommandContext<CommandSourceStack> ctx) {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        long amount = LongArgumentType.getLong(ctx, "amount");
+        event.addPrize(EventPrize.ofCoins(amount));
+        EventsData.get(ctx.getSource().getServer()).setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Premio agregado: " + amount + " monedas."), true);
+        return 1;
+    }
+
+    /** Agrega como premio el ítem (con su cantidad) que el operador tiene en la mano. */
+    private static int prizeItem(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        ItemStack held = player.getMainHandItem();
+        if (held.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("Sostené en la mano el ítem que será el premio."));
+            return 0;
+        }
+        EventPrize prize = EventPrize.ofItem(held);
+        event.addPrize(prize);
+        EventsData.get(ctx.getSource().getServer()).setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Premio agregado: " + prize.describe() + "."), true);
+        return 1;
+    }
+
+    private static int prizeClear(CommandContext<CommandSourceStack> ctx) {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        event.clearPrizes();
+        EventsData.get(ctx.getSource().getServer()).setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Premios borrados."), true);
+        return 1;
+    }
+
+    /** Entrega todos los premios del evento a un jugador: monedas al banco, ítems al inventario. */
+    private static int award(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
+        if (event.getPrizes().isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("Ese evento no tiene premios."));
+            return 0;
+        }
+
+        EconomyData economy = EconomyData.get(ctx.getSource().getServer());
+        for (EventPrize prize : event.getPrizes()) {
+            if (prize.isCoins()) {
+                economy.add(target.getUUID(), prize.getCoins());
+            } else {
+                // Si el inventario está lleno, el ítem cae al suelo junto al jugador.
+                ItemHandlerHelper.giveItemToPlayer(target, prize.getItem());
+            }
+        }
+        target.sendSystemMessage(Component.literal("¡Recibiste los premios del evento " + event.getName() + "!"));
+        ctx.getSource().sendSuccess(() -> Component.literal(
+                "Premios de " + event.getName() + " entregados a " + target.getName().getString() + "."), true);
+        return 1;
+    }
+}

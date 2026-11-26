@@ -17,10 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Menú de facciones (cofre de 6 filas).
- * - Si el jugador tiene facción: muestra sus datos, sus miembros y un botón para salir o disolverla.
- * - Si no tiene: muestra cómo crear una y la lista de facciones que existen.
- * Un menú de cofre no puede pedir texto, por eso crear e invitar se hacen con comandos.
+ * Menú de facciones (cofre de 6 filas). El ícono de cada facción es su estandarte.
+ * Crear e invitar se hacen por comando porque un cofre no puede pedir texto.
  */
 public class FactionMenu extends ChestMenu {
     private static final int ROWS = 6;
@@ -28,6 +26,7 @@ public class FactionMenu extends ChestMenu {
 
     private static final int SLOT_INFO = 4;
     private static final int SLOT_BACK = 45;
+    private static final int SLOT_BANNER = 47;   // solo para el dueño
     private static final int SLOT_ACTION = 49;
     private static final int BODY_START = 18;
     private static final int BODY_END = 44; // inclusive
@@ -55,7 +54,7 @@ public class FactionMenu extends ChestMenu {
                 "Regresar al menú principal"));
 
         if (mine != null) {
-            container.setItem(SLOT_INFO, MenuItems.icon(Items.WHITE_BANNER, "Facción: " + mine.getName(),
+            container.setItem(SLOT_INFO, MenuItems.icon(mine.getBanner(), "Facción: " + mine.getName(),
                     ChatFormatting.GREEN,
                     "Dueño: " + nameOf(server, mine.getOwner()),
                     "Miembros: " + mine.getMembers().size()));
@@ -76,6 +75,10 @@ public class FactionMenu extends ChestMenu {
 
             boolean isOwner = mine.getOwner().equals(player.getUUID());
             if (isOwner) {
+                container.setItem(SLOT_BANNER, MenuItems.icon(Items.LOOM, "Cambiar estandarte",
+                        ChatFormatting.YELLOW,
+                        "Sostené un estandarte en la mano",
+                        "y hacé clic acá."));
                 container.setItem(SLOT_ACTION, MenuItems.icon(Items.TNT, "Disolver facción", ChatFormatting.RED,
                         "Shift + clic para confirmar.",
                         "Se borra para todos los miembros."));
@@ -86,6 +89,7 @@ public class FactionMenu extends ChestMenu {
         } else {
             container.setItem(SLOT_INFO, MenuItems.icon(Items.GRAY_BANNER, "Sin facción", ChatFormatting.GRAY,
                     "Creá una con /faction create <nombre>",
+                    "(con un estandarte en la mano, será el de tu facción)",
                     data.hasInvite(player.getUUID())
                             ? "Tenés una invitación: usá /faction accept"
                             : "O pedile al dueño de una que te invite."));
@@ -99,7 +103,7 @@ public class FactionMenu extends ChestMenu {
                 if (slot > BODY_END) {
                     break;
                 }
-                container.setItem(slot++, MenuItems.icon(Items.WHITE_BANNER, f.getName(), ChatFormatting.GREEN,
+                container.setItem(slot++, MenuItems.icon(f.getBanner(), f.getName(), ChatFormatting.GREEN,
                         "Dueño: " + nameOf(server, f.getOwner()),
                         "Miembros: " + f.getMembers().size()));
             }
@@ -107,7 +111,6 @@ public class FactionMenu extends ChestMenu {
         return container;
     }
 
-    /** Nombre del jugador: si está conectado se lee directo; si no, de la caché del servidor. */
     private static String nameOf(MinecraftServer server, UUID uuid) {
         ServerPlayer online = server.getPlayerList().getPlayer(uuid);
         if (online != null) {
@@ -124,7 +127,6 @@ public class FactionMenu extends ChestMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        // PICKUP = clic normal; QUICK_MOVE = shift + clic (se usa para confirmar disolver).
         if ((clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE)
                 && slotId >= 0 && slotId < SIZE
                 && player instanceof ServerPlayer serverPlayer) {
@@ -142,7 +144,12 @@ public class FactionMenu extends ChestMenu {
 
     private void onButton(int slot, ClickType clickType, ServerPlayer player) {
         switch (slot) {
-            case SLOT_BACK -> InfoMenu.open(player); // vuelve al menú principal
+            case SLOT_BACK -> InfoMenu.open(player);
+            case SLOT_BANNER -> {
+                // changeBanner ya comprueba que seas el dueño y que tengas un estandarte en la mano.
+                FactionCommands.changeBanner(player);
+                open(player); // reabre el menú con el estandarte nuevo
+            }
             case SLOT_ACTION -> {
                 Faction mine = FactionsData.get(player.getServer()).getFactionOf(player.getUUID());
                 if (mine == null) {
@@ -158,7 +165,7 @@ public class FactionMenu extends ChestMenu {
                 } else {
                     FactionCommands.leave(player);
                 }
-                open(player); // vuelve a abrir el menú ya actualizado
+                open(player);
             }
         }
     }

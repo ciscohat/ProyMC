@@ -14,26 +14,30 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 @EventBusSubscriber(modid = APBasesMod.MODID)
 public class FactionCommands {
-    // Letras, números y guion bajo; entre 3 y 16 caracteres.
     private static final Pattern NAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,16}");
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
 
-        // FactionCommands::create es una "referencia a método": equivale a pasar el método como delegado en C#.
         dispatcher.register(Commands.literal("faction")
                 .executes(FactionCommands::openMenu)
                 .then(Commands.literal("menu").executes(FactionCommands::openMenu))
                 .then(Commands.literal("create")
                         .then(Commands.argument("name", StringArgumentType.word())
                                 .executes(FactionCommands::create)))
+                .then(Commands.literal("banner").executes(ctx -> {
+                    changeBanner(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("invite")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .executes(FactionCommands::invite)))
@@ -71,8 +75,16 @@ public class FactionCommands {
             ctx.getSource().sendFailure(Component.literal("Ese nombre ya está en uso."));
             return 0;
         }
-        data.create(name, player.getUUID());
-        ctx.getSource().sendSuccess(() -> Component.literal("Creaste la facción " + name + "."), false);
+
+        // El estandarte sale del que tengas en la mano principal (no se consume).
+        // Si no tenés ninguno, la facción arranca con uno blanco.
+        ItemStack held = Faction.cleanBanner(player.getMainHandItem());
+        boolean hasBanner = held != null;
+        ItemStack banner = hasBanner ? held : new ItemStack(Items.WHITE_BANNER);
+
+        data.create(name, player.getUUID(), banner);
+        String hint = hasBanner ? "" : " Sostené un estandarte y usá /faction banner para ponerle uno.";
+        ctx.getSource().sendSuccess(() -> Component.literal("Creaste la facción " + name + "." + hint), false);
         return 1;
     }
 
@@ -117,11 +129,35 @@ public class FactionCommands {
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Component.literal("Te uniste a la facción " + joined.getName() + "."), false);
-        notifyMembers(ctx.getSource().getServer(), joined, player.getName().getString() + " se unió a la facción.", player.getUUID());
+        notifyMembers(ctx.getSource().getServer(), joined,
+                player.getName().getString() + " se unió a la facción.", player.getUUID());
         return 1;
     }
 
     // Públicos porque también los usa FactionMenu.
+
+    /** Cambia el estandarte de la facción por el que el dueño tiene en la mano principal. */
+    public static void changeBanner(ServerPlayer player) {
+        FactionsData data = FactionsData.get(player.getServer());
+        Faction mine = data.getFactionOf(player.getUUID());
+
+        if (mine == null) {
+            player.sendSystemMessage(Component.literal("No pertenecés a ninguna facción."));
+            return;
+        }
+        if (!mine.getOwner().equals(player.getUUID())) {
+            player.sendSystemMessage(Component.literal("Solo el dueño puede cambiar el estandarte."));
+            return;
+        }
+        ItemStack banner = Faction.cleanBanner(player.getMainHandItem());
+        if (banner == null) {
+            player.sendSystemMessage(Component.literal("Sostené un estandarte en la mano principal."));
+            return;
+        }
+        data.setBanner(player.getUUID(), banner);
+        player.sendSystemMessage(Component.literal("Estandarte de la facción actualizado."));
+        notifyMembers(player.getServer(), mine, "El dueño cambió el estandarte de la facción.", player.getUUID());
+    }
 
     public static void leave(ServerPlayer player) {
         FactionsData data = FactionsData.get(player.getServer());
@@ -137,7 +173,8 @@ public class FactionCommands {
         }
         data.leave(player.getUUID());
         player.sendSystemMessage(Component.literal("Saliste de la facción " + mine.getName() + "."));
-        notifyMembers(player.getServer(), mine, player.getName().getString() + " salió de la facción.", player.getUUID());
+        notifyMembers(player.getServer(), mine,
+                player.getName().getString() + " salió de la facción.", player.getUUID());
     }
 
     public static void disband(ServerPlayer player) {
@@ -148,11 +185,9 @@ public class FactionCommands {
             player.sendSystemMessage(Component.literal("No sos dueño de ninguna facción."));
             return;
         }
-        // La facción ya no está en los datos, pero el objeto todavía recuerda a sus miembros.
         notifyMembers(player.getServer(), removed, "La facción " + removed.getName() + " fue disuelta.", null);
     }
 
-    /** Manda un mensaje a los miembros conectados (menos a 'except', si se indica). */
     private static void notifyMembers(MinecraftServer server, Faction faction, String message, UUID except) {
         for (UUID member : faction.getMembers()) {
             if (member.equals(except)) {

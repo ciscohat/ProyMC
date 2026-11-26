@@ -13,10 +13,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/**
- * Menú principal de información (cofre de 3 filas).
- * Desde acá se llega al menú de facciones.
- */
+/** Menú principal de información (cofre de 3 filas). Desde acá se llega a facciones y eventos. */
 public class InfoMenu extends ChestMenu {
     private static final int ROWS = 3;
 
@@ -46,16 +43,18 @@ public class InfoMenu extends ChestMenu {
                 "Clic: ver tu saldo en el chat",
                 "Comandos: /bank deposit, /bank withdraw"));
 
+        long activeEvents = EventsData.get(player.getServer()).all().stream().filter(ServerEvent::isActive).count();
         container.setItem(SLOT_EVENTS, MenuItems.icon(Items.CLOCK, "Eventos", ChatFormatting.AQUA,
-                "Todavía no hay un sistema de eventos.",
+                "Eventos activos: " + activeEvents,
                 "",
-                "Próximamente"));
+                "Clic: ver eventos y premios"));
 
         Faction faction = FactionsData.get(player.getServer()).getFactionOf(player.getUUID());
+        ItemStack factionIcon = faction != null ? faction.getBanner() : new ItemStack(Items.WHITE_BANNER);
         String factionLine = faction != null
                 ? "Tu facción: " + faction.getName()
                 : "No pertenecés a ninguna facción.";
-        container.setItem(SLOT_FACTIONS, MenuItems.icon(Items.WHITE_BANNER, "Facciones", ChatFormatting.GREEN,
+        container.setItem(SLOT_FACTIONS, MenuItems.icon(factionIcon, "Facciones", ChatFormatting.GREEN,
                 factionLine,
                 "",
                 "Clic: abrir el menú de facciones"));
@@ -69,7 +68,6 @@ public class InfoMenu extends ChestMenu {
                 && player instanceof ServerPlayer serverPlayer) {
             onButton(slotId, serverPlayer);
         }
-        // Si el botón abrió otro menú, este ya no es el activo: no hay nada que resincronizar.
         if (player.containerMenu == this) {
             sendAllDataToRemote();
         }
@@ -87,8 +85,8 @@ public class InfoMenu extends ChestMenu {
                 player.sendSystemMessage(Component.literal("Saldo bancario: " + balance));
                 player.closeContainer();
             }
-            case SLOT_EVENTS -> player.sendSystemMessage(Component.literal("Todavía no hay eventos activos."));
-            case SLOT_FACTIONS -> FactionMenu.open(player); // conexión con el menú de facciones
+            case SLOT_EVENTS -> EventMenu.open(player);
+            case SLOT_FACTIONS -> FactionMenu.open(player);
         }
     }
 }

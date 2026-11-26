@@ -17,8 +17,14 @@ import net.minecraft.world.item.component.ItemLore;
 public final class MenuItems {
     private MenuItems() {}
 
+    /** Ícono a partir de un ítem de Minecraft. */
     public static ItemStack icon(Item item, String name, ChatFormatting color, String... loreLines) {
-        ItemStack stack = new ItemStack(item);
+        return icon(new ItemStack(item), name, color, loreLines);
+    }
+
+    /** Ícono a partir de un ítem ya armado (por ejemplo, un estandarte con diseños). Trabaja sobre una copia. */
+    public static ItemStack icon(ItemStack base, String name, ChatFormatting color, String... loreLines) {
+        ItemStack stack = base.copy();
         stack.set(DataComponents.CUSTOM_NAME, plain(name, color));
         if (loreLines.length > 0) {
             List<Component> lines = new ArrayList<>();
