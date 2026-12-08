@@ -1,4 +1,4 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.faction;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import com.hat.apbasesmod.APBasesMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;

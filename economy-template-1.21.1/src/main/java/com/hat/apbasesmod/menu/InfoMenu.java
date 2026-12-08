@@ -1,5 +1,10 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.menu;
 
+import com.hat.apbasesmod.faction.Faction;
+import com.hat.apbasesmod.faction.FactionsData;
+import com.hat.apbasesmod.economy.EconomyData;
+import com.hat.apbasesmod.events.ServerEvent;
+import com.hat.apbasesmod.events.EventsData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;

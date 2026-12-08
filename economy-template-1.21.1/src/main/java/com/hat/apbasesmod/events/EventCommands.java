@@ -1,9 +1,11 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.events;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import com.hat.apbasesmod.APBasesMod;
+import com.hat.apbasesmod.economy.EconomyData;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -67,6 +69,14 @@ public class EventCommands {
                 .then(Commands.literal("describe").requires(EventCommands::isOp)
                         .then(nameArg().then(Commands.argument("text", StringArgumentType.greedyString())
                                 .executes(EventCommands::describe))))
+                .then(Commands.literal("icon").requires(EventCommands::isOp)
+                        .then(nameArg()
+                                .executes(ctx -> {
+                                    setIconFromHand(ctx.getSource().getPlayerOrException(),
+                                            StringArgumentType.getString(ctx, "name"));
+                                    return 1;
+                                })
+                                .then(Commands.literal("reset").executes(EventCommands::iconReset))))
                 .then(Commands.literal("start").requires(EventCommands::isOp)
                         .then(nameArg().executes(ctx -> setActive(ctx, true))))
                 .then(Commands.literal("stop").requires(EventCommands::isOp)
@@ -163,6 +173,43 @@ public class EventCommands {
         event.setDescription(text);
         EventsData.get(ctx.getSource().getServer()).setDirty();
         ctx.getSource().sendSuccess(() -> Component.literal("Descripción actualizada."), true);
+        return 1;
+    }
+
+    /**
+     * Cambia el ícono del evento por el ítem que el operador tiene en la mano principal.
+     * Es público porque lo usan tanto el comando como el menú de eventos.
+     */
+    public static void setIconFromHand(ServerPlayer player, String eventName) {
+        // Se vuelve a comprobar el permiso acá: el menú no es una barrera de seguridad.
+        if (!player.hasPermissions(2)) {
+            player.sendSystemMessage(Component.literal("No tenés permiso para cambiar el ícono."));
+            return;
+        }
+        EventsData data = EventsData.get(player.getServer());
+        ServerEvent event = data.find(eventName);
+        if (event == null) {
+            player.sendSystemMessage(Component.literal("No existe el evento " + eventName + "."));
+            return;
+        }
+        ItemStack icon = ServerEvent.cleanIcon(player.getMainHandItem());
+        if (icon.isEmpty()) {
+            player.sendSystemMessage(Component.literal("Sostené en la mano el ítem que será el ícono."));
+            return;
+        }
+        event.setIcon(icon);
+        data.setDirty();
+        player.sendSystemMessage(Component.literal("Ícono del evento " + event.getName() + " actualizado."));
+    }
+
+    private static int iconReset(CommandContext<CommandSourceStack> ctx) {
+        ServerEvent event = findOrFail(ctx);
+        if (event == null) {
+            return 0;
+        }
+        event.clearIcon();
+        EventsData.get(ctx.getSource().getServer()).setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Ícono restablecido."), true);
         return 1;
     }
 

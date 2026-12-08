@@ -1,4 +1,4 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.faction;
 
 import java.util.Collections;
 import java.util.HashSet;

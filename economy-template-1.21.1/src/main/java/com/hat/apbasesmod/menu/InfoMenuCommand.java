@@ -1,5 +1,6 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.menu;
 
+import com.hat.apbasesmod.APBasesMod;
 import net.minecraft.commands.Commands;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;

@@ -1,5 +1,6 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.economy;
 
+import com.hat.apbasesmod.menu.ModItems;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
@@ -9,8 +10,8 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 /* Valores de las monedas y utilidades para mover monedas entre inventario y banco. */
 public final class Coins {
     public static final long COPPER_VALUE = 1;
-    public static final long SILVER_VALUE = 32;
-    public static final long GOLD_VALUE = 64;
+    public static final long SILVER_VALUE = 5;
+    public static final long GOLD_VALUE = 25;
 
     // Tope por retiro, para no llenar el inventario ni el suelo de stacks.
     public static final long MAX_WITHDRAW = 1_000_000;

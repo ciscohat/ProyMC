@@ -1,5 +1,7 @@
 package com.hat.apbasesmod;
 
+import com.hat.apbasesmod.config.Config;
+import com.hat.apbasesmod.menu.ModItems;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;

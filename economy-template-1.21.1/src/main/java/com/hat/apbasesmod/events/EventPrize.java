@@ -1,4 +1,4 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.events;
 
 import net.minecraft.world.item.ItemStack;
 

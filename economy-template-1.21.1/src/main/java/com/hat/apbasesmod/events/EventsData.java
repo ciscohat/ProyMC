@@ -1,4 +1,4 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.events;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.hat.apbasesmod.APBasesMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -71,6 +72,9 @@ public class EventsData extends SavedData {
             et.putString("name", e.getName());
             et.putString("description", e.getDescription());
             et.putBoolean("active", e.isActive());
+            if (e.hasIcon()) {
+                et.put("icon", e.getIcon().save(registries));
+            }
 
             ListTag prizes = new ListTag();
             for (EventPrize p : e.getPrizes()) {
@@ -96,6 +100,9 @@ public class EventsData extends SavedData {
             ServerEvent e = new ServerEvent(et.getString("name"));
             e.setDescription(et.getString("description"));
             e.setActive(et.getBoolean("active"));
+            if (et.contains("icon")) {
+                e.setIcon(ItemStack.parse(registries, et.get("icon")).orElse(ItemStack.EMPTY));
+            }
 
             ListTag prizes = et.getList("prizes", Tag.TAG_COMPOUND);
             for (int j = 0; j < prizes.size(); j++) {

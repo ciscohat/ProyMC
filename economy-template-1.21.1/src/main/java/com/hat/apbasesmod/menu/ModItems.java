@@ -1,8 +1,7 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.menu;
 
+import com.hat.apbasesmod.APBasesMod;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;

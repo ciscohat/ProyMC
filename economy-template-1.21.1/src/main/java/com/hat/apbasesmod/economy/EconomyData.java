@@ -1,9 +1,10 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.economy;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import com.hat.apbasesmod.APBasesMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;

@@ -1,8 +1,10 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.faction;
 
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.hat.apbasesmod.APBasesMod;
+import com.hat.apbasesmod.menu.FactionMenu;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;

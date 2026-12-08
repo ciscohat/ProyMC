@@ -1,7 +1,10 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.menu;
 
 import java.util.UUID;
 
+import com.hat.apbasesmod.faction.Faction;
+import com.hat.apbasesmod.faction.FactionCommands;
+import com.hat.apbasesmod.faction.FactionsData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;

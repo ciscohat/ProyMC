@@ -1,4 +1,4 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.menu;
 
 import java.util.ArrayList;
 import java.util.List;

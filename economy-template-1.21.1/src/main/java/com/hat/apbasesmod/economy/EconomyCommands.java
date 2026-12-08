@@ -1,5 +1,6 @@
-package com.hat.apbasesmod;
+package com.hat.apbasesmod.economy;
 
+import com.hat.apbasesmod.APBasesMod;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.LongArgumentType;
 
