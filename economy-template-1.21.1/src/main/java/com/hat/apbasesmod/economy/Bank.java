@@ -16,13 +16,30 @@ public final class Bank {
         EconomyData data = EconomyData.get(player.getServer());
         long total = Coins.takeAllCoins(player);
         if (total == 0) {
-            error(player, "No tenés monedas en el inventario.");
+            error(player, "No tienes monedas en el inventario.");
             return 0;
         }
         data.add(player.getUUID(), total);
         player.sendSystemMessage(Component.literal(
                 "Depositaste " + total + ". Saldo: " + data.getBalance(player.getUUID())));
         return total;
+    }
+
+    /** Mete al banco exactamente ese monto (con vuelto si hace falta). Devuelve lo depositado, 0 si no se pudo. */
+    public static long deposit(ServerPlayer player, long amount) {
+        if (Coins.inventoryValue(player) < amount) {
+            error(player, "No tienes suficientes monedas en el inventario.");
+            return 0;
+        }
+        if (!Coins.takeExact(player, amount)) {
+            error(player, "No tienes espacio en el inventario para el vuelto.");
+            return 0;
+        }
+        EconomyData data = EconomyData.get(player.getServer());
+        data.add(player.getUUID(), amount);
+        player.sendSystemMessage(Component.literal(
+                "Depositaste " + amount + ". Saldo: " + data.getBalance(player.getUUID())));
+        return amount;
     }
 
     /**
@@ -40,7 +57,7 @@ public final class Bank {
         }
         long given = Coins.giveCoinsThatFit(player, amount);
         if (given == 0) {
-            error(player, "No tenés espacio en el inventario para recibir monedas.");
+            error(player, "No tienes espacio en el inventario para recibir monedas.");
             return 0;
         }
         data.remove(player.getUUID(), given);
@@ -54,7 +71,7 @@ public final class Bank {
     public static long withdrawAll(ServerPlayer player) {
         long balance = EconomyData.get(player.getServer()).getBalance(player.getUUID());
         if (balance == 0) {
-            error(player, "No tenés saldo en el banco.");
+            error(player, "No tienes saldo en el banco.");
             return 0;
         }
         return withdraw(player, Math.min(balance, Coins.MAX_WITHDRAW));

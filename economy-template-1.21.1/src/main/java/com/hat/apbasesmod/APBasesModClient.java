@@ -1,11 +1,12 @@
 package com.hat.apbasesmod;
 
-import com.hat.apbasesmod.client.CowHatLayer;
+import com.hat.apbasesmod.client.BankerRenderer;
+import com.hat.apbasesmod.client.hats.MobHatLayer;
+import com.hat.apbasesmod.entity.ModEntities;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.CowRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.animal.Cow;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -36,19 +37,25 @@ public class APBasesModClient {
         APBasesMod.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
     }
 
-    // --- Easter egg: sombreros para las vacas según su nombre ---
+    @SubscribeEvent
+    static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.BANKER.get(), BankerRenderer::new);
+    }
+
+    // --- Easter eggs de sombreros: "hat" y "li" (ver HatNames) ---
 
     @SubscribeEvent
     static void onRegisterModels(ModelEvent.RegisterAdditional event) {
-        CowHatLayer.HATS.values().forEach(event::register);
+        MobHatLayer.MODELS.forEach(event::register);
     }
 
     @SubscribeEvent
     static void onAddLayers(EntityRenderersEvent.AddLayers event) {
-        // Si otro mod reemplazó cómo se dibuja la vaca, no se agrega el sombrero.
-        EntityRenderer<Cow> renderer = event.getRenderer(EntityType.COW);
-        if (renderer instanceof CowRenderer cowRenderer) {
-            cowRenderer.addLayer(new CowHatLayer(cowRenderer));
+        for (EntityType<?> type : event.getEntityTypes()) {
+            EntityRenderer<?> renderer = event.getRenderer(type);
+            if (renderer instanceof LivingEntityRenderer<?, ?> living) {
+                MobHatLayer.addTo(living);
+            }
         }
     }
 }

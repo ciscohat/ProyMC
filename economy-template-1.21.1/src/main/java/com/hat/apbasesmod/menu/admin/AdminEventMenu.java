@@ -12,6 +12,7 @@ import com.hat.apbasesmod.events.EventTimes;
 import com.hat.apbasesmod.events.EventsData;
 import com.hat.apbasesmod.events.ServerEvent;
 import com.hat.apbasesmod.menu.EventMenu;
+import com.hat.apbasesmod.menu.Manual;
 import com.hat.apbasesmod.menu.MenuItems;
 import com.hat.apbasesmod.menu.ModMenu;
 import com.hat.apbasesmod.menu.ModItems;
@@ -27,6 +28,7 @@ public final class AdminEventMenu {
 
     public static void openList(ServerPlayer player) {
         ModMenu.Builder menu = ModMenu.builder(6, "Admin · Eventos", AdminEventMenu::openList).opOnly();
+        menu.item(53, Manual.ADMIN_EVENT_LIST.item(player));
 
         int slot = 0;
         for (ServerEvent e : EventsData.get(player.getServer()).all()) {
@@ -39,7 +41,7 @@ public final class AdminEventMenu {
                     "Id: " + name,
                     e.isActive() ? "Activo" : "Inactivo",
                     e.hasDate() ? EventTimes.formatDateTime(e.getStart()) : "Sin fecha",
-                    "Inscriptos: " + e.getParticipants().size(),
+                    "Inscritos: " + e.getParticipants().size(),
                     "",
                     "Clic: editar"), p -> open(p, name));
         }
@@ -48,7 +50,7 @@ public final class AdminEventMenu {
                 "Se pide un id sin espacios (3 a 24",
                 "letras, números o _). El título",
                 "visible se cambia después."), (p, c) -> MenuItems.promptCommand(p,
-                "Escribí el id del evento nuevo:", "/event create "));
+                "Escribe el id del evento nuevo:", "/event create "));
         menu.back(45, AdminMenu::open);
         menu.open(player);
     }
@@ -62,6 +64,7 @@ public final class AdminEventMenu {
         }
         String name = e.getName();
         ModMenu.Builder menu = ModMenu.builder(6, "Admin · " + e.getTitle(), p -> open(p, name)).opOnly();
+        menu.item(8, Manual.ADMIN_EVENT.item(player));
 
         // Fila 1: ícono.
         menu.button(4, MenuItems.icon(EventMenu.iconOf(e), e.getTitle(), ChatFormatting.AQUA,
@@ -81,14 +84,14 @@ public final class AdminEventMenu {
         // Fila 2: textos, premios y estado.
         menu.button(10, MenuItems.icon(Items.NAME_TAG, "Título", ChatFormatting.YELLOW,
                 e.getTitle(), "", "Clic: cambiar"), (p, c) -> MenuItems.promptCommand(p,
-                "Escribí el título del evento:", "/event title " + name + " "));
+                "Escribe el título del evento:", "/event title " + name + " "));
 
         List<String> desc = new ArrayList<>(e.getDescription().isEmpty()
                 ? List.of("Sin descripción.") : MenuItems.wrap(e.getDescription(), 36));
         desc.add("");
         desc.add("Clic: cambiar");
         menu.button(11, MenuItems.icon(Items.WRITABLE_BOOK, "Descripción", ChatFormatting.YELLOW, desc),
-                (p, c) -> MenuItems.promptCommand(p, "Escribí la descripción del evento:",
+                (p, c) -> MenuItems.promptCommand(p, "Escribe la descripción del evento:",
                         "/event describe " + name + " "));
 
         List<String> prizes = new ArrayList<>(e.prizeLines());
@@ -100,7 +103,7 @@ public final class AdminEventMenu {
                 edit(p, name, ServerEvent::clearPrizes);
                 p.sendSystemMessage(Component.literal("Premios borrados."));
             } else if (p.getMainHandItem().isEmpty()) {
-                p.sendSystemMessage(Component.literal("Sostené en la mano el ítem que será el premio.")
+                p.sendSystemMessage(Component.literal("Sostén en la mano el ítem que será el premio.")
                         .withStyle(ChatFormatting.RED));
             } else {
                 EventPrize prize = EventPrize.ofItem(p.getMainHandItem());
@@ -111,7 +114,7 @@ public final class AdminEventMenu {
         });
         menu.button(14, MenuItems.icon(ModItems.GOLD_COIN.get(), "Premio en monedas", ChatFormatting.GOLD,
                 "Se depositan en el banco del ganador.", "", "Clic: agregar"), (p, c) -> MenuItems.promptCommand(p,
-                "Escribí cuántas monedas da el premio:", "/event prize coins " + name + " "));
+                "Escribe cuántas monedas da el premio:", "/event prize coins " + name + " "));
 
         menu.button(16, e.isActive()
                 ? MenuItems.icon(Items.REDSTONE_BLOCK, "Detener evento", ChatFormatting.RED,
@@ -124,7 +127,7 @@ public final class AdminEventMenu {
             edit(p, name, x -> x.setActive(start));
             if (start) {
                 p.getServer().getPlayerList().broadcastSystemMessage(Component.literal(
-                        "¡Comenzó el evento " + ev.getTitle() + "! Mirá los detalles en /infomenu.")
+                        "¡Comenzó el evento " + ev.getTitle() + "! Mira los detalles en /infomenu.")
                         .withStyle(ChatFormatting.GOLD), false);
             } else {
                 p.sendSystemMessage(Component.literal("Evento " + ev.getTitle() + " detenido."));
@@ -151,6 +154,7 @@ public final class AdminEventMenu {
         menu.button(25, AdminMenu.plus("+15 min"), (p, c) -> shiftDate(p, name, 15, ChronoUnit.MINUTES));
 
         // Fila 4: duración.
+        menu.button(28, AdminMenu.minus("-1 día"), (p, c) -> changeDurationDays(p, name, -1));
         menu.button(29, AdminMenu.minus("-30 min"), (p, c) -> changeDuration(p, name, -30));
         menu.button(30, AdminMenu.minus("-5 min"), (p, c) -> changeDuration(p, name, -5));
         menu.item(31, MenuItems.icon(Items.HOPPER, "Duración: " + EventTimes.formatDuration(e.getDurationMinutes()),
@@ -158,14 +162,16 @@ public final class AdminEventMenu {
         menu.button(32, AdminMenu.plus("+5 min"), (p, c) -> changeDuration(p, name, 5));
         menu.button(33, AdminMenu.plus("+30 min"), (p, c) -> changeDuration(p, name, 30));
 
-        // Fila 5: inscriptos y premios.
+        menu.button(34, AdminMenu.plus("+1 día"), (p, c) -> changeDurationDays(p, name, 1));
+
+        // Fila 5: inscritos y premios.
         List<String> people = new ArrayList<>();
         people.addAll(e.getParticipants().isEmpty()
-                ? List.of("Nadie inscripto.")
+                ? List.of("Nadie inscrito.")
                 : MenuItems.playerLines(player.getServer(), e.getParticipants(), 12, "- "));
         people.add("");
         people.add("Shift + clic: vaciar inscripciones");
-        menu.button(38, MenuItems.icon(Items.PLAYER_HEAD, "Inscriptos (" + e.getParticipants().size() + ")",
+        menu.button(38, MenuItems.icon(Items.PLAYER_HEAD, "Inscritos (" + e.getParticipants().size() + ")",
                 ChatFormatting.WHITE, people), (p, click) -> {
             if (click == ClickType.QUICK_MOVE) {
                 edit(p, name, ServerEvent::clearParticipants);
@@ -173,7 +179,7 @@ public final class AdminEventMenu {
             }
             open(p, name);
         });
-        menu.button(40, MenuItems.icon(Items.GOLD_INGOT, "Entregar premios a los inscriptos", ChatFormatting.GOLD,
+        menu.button(40, MenuItems.icon(Items.GOLD_INGOT, "Entregar premios a los inscritos", ChatFormatting.GOLD,
                 "Solo a los que están conectados y",
                 "todavía no los recibieron.",
                 "Ya los recibieron: " + e.getAwarded().size()), (p, c) -> {
@@ -198,7 +204,7 @@ public final class AdminEventMenu {
         menu.button(53, MenuItems.icon(Items.TNT, "Borrar evento", ChatFormatting.RED,
                 "Shift + clic para confirmar."), (p, click) -> {
             if (click != ClickType.QUICK_MOVE) {
-                p.sendSystemMessage(Component.literal("Mantené Shift y hacé clic para borrar."));
+                p.sendSystemMessage(Component.literal("Mantén Shift y haz clic para borrar."));
                 return;
             }
             EventsData.get(p.getServer()).delete(name);
@@ -232,6 +238,11 @@ public final class AdminEventMenu {
 
     private static void changeDuration(ServerPlayer player, String name, int minutes) {
         edit(player, name, e -> e.setDurationMinutes(e.getDurationMinutes() + minutes));
+        open(player, name);
+    }
+
+    private static void changeDurationDays(ServerPlayer player, String name, int days) {
+        edit(player, name, e -> e.addDurationDays(days));
         open(player, name);
     }
 

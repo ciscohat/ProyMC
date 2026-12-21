@@ -7,6 +7,8 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /** Fechas y horas de los eventos, siempre en la zona horaria del servidor y en español. */
@@ -45,13 +47,16 @@ public final class EventTimes {
         return TIME.format(toLocal(millis));
     }
 
-    /** "1 h 30 min", "45 min", "2 h" */
+    /** "45 min", "1 h 30 min", "1 día", "3 días 2 h" */
     public static String formatDuration(int minutes) {
-        int h = minutes / 60;
+        int d = minutes / (24 * 60);
+        int h = minutes / 60 % 24;
         int m = minutes % 60;
-        if (h == 0) return m + " min";
-        if (m == 0) return h + " h";
-        return h + " h " + m + " min";
+        List<String> parts = new ArrayList<>();
+        if (d > 0) parts.add(d + (d == 1 ? " día" : " días"));
+        if (h > 0) parts.add(h + " h");
+        if (m > 0 || parts.isEmpty()) parts.add(m + " min");
+        return String.join(" ", parts);
     }
 
     /** "Diciembre 2026" */

@@ -155,7 +155,7 @@ public class EventCommands {
             return false;
         }
         if (!event.join(player.getUUID())) {
-            error(player, "Ya estás inscripto en " + event.getTitle() + ".");
+            error(player, "Ya estás inscrito en " + event.getTitle() + ".");
             return false;
         }
         data.setDirty();
@@ -169,7 +169,7 @@ public class EventCommands {
         EventsData data = EventsData.get(player.getServer());
         ServerEvent event = data.find(eventName);
         if (event == null || !event.leave(player.getUUID())) {
-            error(player, "No estás inscripto en ese evento.");
+            error(player, "No estás inscrito en ese evento.");
             return false;
         }
         data.setDirty();
@@ -210,7 +210,7 @@ public class EventCommands {
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Component.literal(
-                "Evento " + name + " creado (inactivo). Agregale premios y activalo con /event start."), true);
+                "Evento " + name + " creado (inactivo). Agrégale premios y actívalo con /event start."), true);
         return 1;
     }
 
@@ -244,9 +244,9 @@ public class EventCommands {
      * Es público porque lo usan tanto el comando como el menú de eventos.
      */
     public static void setIconFromHand(ServerPlayer player, String eventName) {
-        // Se vuelve a comprobar el permiso acá: el menú no es una barrera de seguridad.
+        // Se vuelve a comprobar el permiso aquí: el menú no es una barrera de seguridad.
         if (!player.hasPermissions(2)) {
-            player.sendSystemMessage(Component.literal("No tenés permiso para cambiar el ícono."));
+            player.sendSystemMessage(Component.literal("No tienes permiso para cambiar el ícono."));
             return;
         }
         EventsData data = EventsData.get(player.getServer());
@@ -257,7 +257,7 @@ public class EventCommands {
         }
         ItemStack icon = ServerEvent.cleanIcon(player.getMainHandItem());
         if (icon.isEmpty()) {
-            player.sendSystemMessage(Component.literal("Sostené en la mano el ítem que será el ícono."));
+            player.sendSystemMessage(Component.literal("Sostén en la mano el ítem que será el ícono."));
             return;
         }
         event.setIcon(icon);
@@ -285,7 +285,7 @@ public class EventCommands {
         EventsData.get(ctx.getSource().getServer()).setDirty();
         if (active) {
             ctx.getSource().getServer().getPlayerList().broadcastSystemMessage(
-                    Component.literal("¡Comenzó el evento " + event.getName() + "! Mirá los premios en /infomenu."),
+                    Component.literal("¡Comenzó el evento " + event.getName() + "! Mira los premios en /infomenu."),
                     false);
         } else {
             ctx.getSource().sendSuccess(() -> Component.literal("Evento " + event.getName() + " detenido."), true);
@@ -314,7 +314,7 @@ public class EventCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) {
-            ctx.getSource().sendFailure(Component.literal("Sostené en la mano el ítem que será el premio."));
+            ctx.getSource().sendFailure(Component.literal("Sostén en la mano el ítem que será el premio."));
             return 0;
         }
         EventPrize prize = EventPrize.ofItem(held);

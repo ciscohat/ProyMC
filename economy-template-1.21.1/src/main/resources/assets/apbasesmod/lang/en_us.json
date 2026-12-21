@@ -1,5 +1,7 @@
 {
   "item.apbasesmod.copper_coin": "Moneda de cobre",
   "item.apbasesmod.silver_coin": "Moneda de plata",
-  "item.apbasesmod.gold_coin": "Moneda de oro"
+  "item.apbasesmod.gold_coin": "Moneda de oro",
+  "entity.apbasesmod.banker": "Banquero",
+  "item.apbasesmod.banker_spawn_egg": "Huevo generador de banquero"
 }

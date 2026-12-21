@@ -1,6 +1,7 @@
 package com.hat.apbasesmod;
 
 import com.hat.apbasesmod.config.Config;
+import com.hat.apbasesmod.entity.ModEntities;
 import com.hat.apbasesmod.menu.ModItems;
 import org.slf4j.Logger;
 
@@ -21,6 +22,7 @@ public class APBasesMod {
     public APBasesMod(IEventBus modEventBus, ModContainer modContainer) {
         // Registra los ítems del mod (sin esto, las monedas no existen).
         ModItems.register(modEventBus);
+        ModEntities.register(modEventBus);
 
         // Mete las monedas en la pestaña creativa "Ingredientes".
         modEventBus.addListener(this::addCreative);
@@ -33,6 +35,8 @@ public class APBasesMod {
             event.accept(ModItems.COPPER_COIN);
             event.accept(ModItems.SILVER_COIN);
             event.accept(ModItems.GOLD_COIN);
+        } else if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
+            event.accept(ModItems.BANKER_SPAWN_EGG);
         }
     }
 }

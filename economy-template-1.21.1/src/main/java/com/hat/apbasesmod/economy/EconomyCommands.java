@@ -30,10 +30,14 @@ public class EconomyCommands {
                 }));
 
         // /bank deposit  -> mete TODAS las monedas del inventario al banco
+        // /bank deposit <monto> -> mete solo ese monto
         // /bank withdraw <monto> -> saca monedas del banco
         dispatcher.register(Commands.literal("bank")
                 .then(Commands.literal("deposit")
-                        .executes(ctx -> Bank.depositAll(ctx.getSource().getPlayerOrException()) > 0 ? 1 : 0))
+                        .executes(ctx -> Bank.depositAll(ctx.getSource().getPlayerOrException()) > 0 ? 1 : 0)
+                        .then(Commands.argument("amount", LongArgumentType.longArg(1))
+                                .executes(ctx -> Bank.deposit(ctx.getSource().getPlayerOrException(),
+                                        LongArgumentType.getLong(ctx, "amount")) > 0 ? 1 : 0)))
                 .then(Commands.literal("withdraw")
                         .then(Commands.literal("all")
                                 .executes(ctx -> Bank.withdrawAll(ctx.getSource().getPlayerOrException()) > 0 ? 1 : 0))

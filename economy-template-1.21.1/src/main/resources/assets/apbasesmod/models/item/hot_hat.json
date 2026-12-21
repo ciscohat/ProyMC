@@ -1,0 +1,7 @@
+{
+  "parent": "apbasesmod:item/cow_hat",
+  "textures": {
+    "hat": "apbasesmod:item/hot_hat",
+    "particle": "apbasesmod:item/hot_hat"
+  }
+}

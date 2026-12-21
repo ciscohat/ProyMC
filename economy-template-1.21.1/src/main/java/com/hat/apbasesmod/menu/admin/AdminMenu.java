@@ -6,6 +6,7 @@ import com.hat.apbasesmod.events.EventTimes;
 import com.hat.apbasesmod.events.EventsData;
 import com.hat.apbasesmod.faction.FactionsData;
 import com.hat.apbasesmod.menu.InfoMenu;
+import com.hat.apbasesmod.menu.Manual;
 import com.hat.apbasesmod.menu.MenuItems;
 import com.hat.apbasesmod.menu.ModMenu;
 import com.hat.apbasesmod.menu.ModItems;
@@ -17,7 +18,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * Menú de administración (solo operadores): /adminmenu o el botón del menú principal.
- * Desde acá se cambia todo lo que ven los jugadores en sus menús: impuesto, eventos y facciones.
+ * Desde aquí se cambia todo lo que ven los jugadores en sus menús: impuesto, eventos y facciones.
  */
 public final class AdminMenu {
     private AdminMenu() {}
@@ -26,6 +27,7 @@ public final class AdminMenu {
 
     public static void open(ServerPlayer player) {
         ModMenu.Builder menu = ModMenu.builder(3, "Administración", AdminMenu::open).opOnly();
+        menu.item(4, Manual.ADMIN.item(player));
 
         TaxData tax = TaxData.get(player.getServer());
         menu.link(11, MenuItems.icon(ModItems.GOLD_COIN.get(), "Banco e impuesto", ChatFormatting.GOLD,
@@ -46,6 +48,11 @@ public final class AdminMenu {
                 "",
                 "Clic: editar facciones"), AdminFactionMenu::openList);
 
+        menu.link(22, MenuItems.icon(Items.PLAYER_HEAD, "Jugadores", ChatFormatting.YELLOW,
+                player.getServer().getPlayerCount() + " conectado(s)",
+                "",
+                "Clic: editar raza y Favores del arquitecto"), AdminPlayerMenu::openList);
+
         menu.back(18, InfoMenu::open);
         menu.open(player);
     }
@@ -59,6 +66,7 @@ public final class AdminMenu {
         long estimate = economy.balances().values().stream().mapToLong(tax::taxFor).sum();
 
         ModMenu.Builder menu = ModMenu.builder(4, "Admin · Impuesto", AdminMenu::openTax).opOnly();
+        menu.item(8, Manual.ADMIN_TAX.item(player));
 
         menu.item(4, MenuItems.icon(Items.PAPER, "Resumen", ChatFormatting.GOLD,
                 tax.isEnabled() ? "Activo" : "Desactivado (0%)",
@@ -98,12 +106,12 @@ public final class AdminMenu {
         menu.button(25, plus("Próximo cobro +1 día"), (p, c) -> shiftNext(p, TaxData.DAY));
 
         menu.button(31, MenuItems.icon(Items.ANVIL, "Cobrar ahora", ChatFormatting.RED,
-                "Cobra el impuesto a todos ya mismo",
+                "Cobra el impuesto a todos ahora mismo",
                 "y programa el siguiente.",
                 "",
                 "Shift + clic para confirmar."), (p, click) -> {
             if (click != ClickType.QUICK_MOVE) {
-                p.sendSystemMessage(Component.literal("Mantené Shift y hacé clic para cobrar."));
+                p.sendSystemMessage(Component.literal("Mantén Shift y haz clic para cobrar."));
                 return;
             }
             TaxData data = TaxData.get(p.getServer());

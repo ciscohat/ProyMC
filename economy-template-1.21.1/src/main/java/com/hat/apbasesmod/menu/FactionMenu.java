@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
  * Menús de facciones para los jugadores:
  *  - Lista de todas las facciones (al pasar el mouse: nombre e integrantes).
  *  - Ficha de una facción: nombre, integrantes, ubicación y descripción.
- *    Si sos el dueño, desde la ficha también la administrás.
+ *    Si eres el dueño, desde la ficha también la administras.
  */
 public final class FactionMenu {
     private FactionMenu() {}
@@ -34,10 +34,12 @@ public final class FactionMenu {
 
         ModMenu.Builder menu = ModMenu.builder(6, "Facciones", FactionMenu::open);
 
+        menu.item(4, Manual.FACTIONS.item(player));
+
         List<Faction> all = data.sorted();
         if (all.isEmpty()) {
             menu.item(22, MenuItems.icon(Items.BARRIER, "Todavía no hay facciones", ChatFormatting.GRAY,
-                    "Creá la primera con /faction create <nombre>"));
+                    "Crea la primera con /faction create <nombre>"));
         }
         int slot = BODY_START;
         for (Faction f : all) {
@@ -62,19 +64,19 @@ public final class FactionMenu {
             menu.link(49, MenuItems.glint(MenuItems.icon(mine.getBanner(), "Mi facción: " + mine.getName(),
                     ChatFormatting.GOLD, "Clic: ver y administrar")), p -> openDetail(p, id));
         } else if (data.hasInvite(player.getUUID())) {
-            menu.button(49, MenuItems.icon(Items.WRITABLE_BOOK, "Tenés una invitación", ChatFormatting.YELLOW,
+            menu.button(49, MenuItems.icon(Items.WRITABLE_BOOK, "Tienes una invitación", ChatFormatting.YELLOW,
                     "Clic: aceptarla y unirte"), (p, click) -> {
                 FactionCommands.accept(p);
                 open(p);
             });
         } else {
             menu.button(49, MenuItems.icon(Items.WHITE_BANNER, "Crear una facción", ChatFormatting.YELLOW,
-                    "Sostené un estandarte en la mano (será",
-                    "el de tu facción) y hacé clic acá.",
+                    "Sostén un estandarte en la mano (será",
+                    "el de tu facción) y haz clic aquí.",
                     "",
-                    "Para unirte a otra, pedile al dueño",
+                    "Para unirte a otra, pídele al dueño",
                     "que te invite."), (p, click) -> MenuItems.promptCommand(p,
-                    "Escribí el nombre de tu facción (3 a 16 letras, números o _):", "/faction create "));
+                    "Escribe el nombre de tu facción (3 a 16 letras, números o _):", "/faction create "));
         }
         menu.back(45, InfoMenu::open);
         menu.open(player);
@@ -94,6 +96,7 @@ public final class FactionMenu {
         boolean isMember = f.getMembers().contains(me);
 
         ModMenu.Builder menu = ModMenu.builder(6, "Facción " + f.getName(), p -> openDetail(p, factionId));
+        menu.item(8, Manual.FACTION_DETAIL.item(player));
 
         menu.item(4, MenuItems.icon(f.getBanner(), f.getName(), ChatFormatting.GOLD,
                 "Dueño: " + MenuItems.playerName(server, f.getOwner()),
@@ -129,21 +132,21 @@ public final class FactionMenu {
             });
             menu.button(47, MenuItems.icon(Items.WRITABLE_BOOK, "Cambiar descripción", ChatFormatting.YELLOW,
                     "Máximo " + Faction.MAX_DESCRIPTION + " caracteres."), (p, click) -> MenuItems.promptCommand(p,
-                    "Escribí la descripción de tu facción:", "/faction describe "));
+                    "Escribe la descripción de tu facción:", "/faction describe "));
             menu.button(48, MenuItems.icon(Items.LOOM, "Cambiar estandarte", ChatFormatting.YELLOW,
-                    "Sostené un estandarte en la mano",
-                    "y hacé clic acá."), (p, click) -> {
+                    "Sostén un estandarte en la mano",
+                    "y haz clic aquí."), (p, click) -> {
                 FactionCommands.changeBanner(p);
                 openDetail(p, factionId);
             });
             menu.button(50, MenuItems.icon(Items.PAPER, "Invitar a un jugador", ChatFormatting.YELLOW,
                     "La invitación no vence."), (p, click) -> MenuItems.promptCommand(p,
-                    "Escribí el nombre del jugador a invitar:", "/faction invite "));
+                    "Escribe el nombre del jugador a invitar:", "/faction invite "));
             menu.button(53, MenuItems.icon(Items.TNT, "Disolver facción", ChatFormatting.RED,
                     "Shift + clic para confirmar.",
                     "Se borra para todos los miembros."), (p, click) -> {
                 if (click != ClickType.QUICK_MOVE) {
-                    p.sendSystemMessage(Component.literal("Para disolver la facción mantené Shift y hacé clic."));
+                    p.sendSystemMessage(Component.literal("Para disolver la facción mantén Shift y haz clic."));
                     return;
                 }
                 FactionCommands.disband(p);

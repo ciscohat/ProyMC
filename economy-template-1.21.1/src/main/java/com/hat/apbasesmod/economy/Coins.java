@@ -1,5 +1,8 @@
 package com.hat.apbasesmod.economy;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.hat.apbasesmod.menu.ModItems;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -62,6 +65,59 @@ public final class Coins {
             }
         }
         return total;
+    }
+
+    /*
+     * Quita del inventario monedas por exactamente `amount`. Si no hay cambio justo, usa una moneda más grande
+     * y devuelve el vuelto. Si no alcanza el dinero o el vuelto no entra, no toca nada y devuelve false.
+     */
+    public static boolean takeExact(ServerPlayer player, long amount) {
+        if (amount <= 0 || inventoryValue(player) < amount) {
+            return false;
+        }
+        Inventory inv = player.getInventory();
+        List<ItemStack> backup = new ArrayList<>();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            backup.add(inv.getItem(i).copy());
+        }
+
+        // De mayor a menor: como cada moneda es múltiplo de la siguiente, si existe el pago justo, lo encuentra.
+        long rest = amount;
+        rest -= takeCoins(inv, ModItems.GOLD_COIN.get(), rest / GOLD_VALUE) * GOLD_VALUE;
+        rest -= takeCoins(inv, ModItems.SILVER_COIN.get(), rest / SILVER_VALUE) * SILVER_VALUE;
+        rest -= takeCoins(inv, ModItems.COPPER_COIN.get(), rest / COPPER_VALUE) * COPPER_VALUE;
+        if (rest == 0) {
+            return true;
+        }
+
+        // Falta una parte: se paga con la moneda más chica que la cubra y se devuelve la diferencia.
+        long change = -1;
+        if (rest < SILVER_VALUE && takeCoins(inv, ModItems.SILVER_COIN.get(), 1) == 1) {
+            change = SILVER_VALUE - rest;
+        } else if (takeCoins(inv, ModItems.GOLD_COIN.get(), 1) == 1) {
+            change = GOLD_VALUE - rest;
+        }
+        if (change >= 0 && giveCoinsThatFit(player, change) == change) {
+            return true;
+        }
+        for (int i = 0; i < backup.size(); i++) {
+            inv.setItem(i, backup.get(i)); // el vuelto no entró: todo queda como estaba
+        }
+        return false;
+    }
+
+    /* Quita hasta `wanted` monedas de un tipo. Devuelve cuántas quitó. */
+    private static long takeCoins(Inventory inv, Item coin, long wanted) {
+        long taken = 0;
+        for (int i = 0; i < inv.getContainerSize() && taken < wanted; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (stack.is(coin)) {
+                int n = (int) Math.min(stack.getCount(), wanted - taken);
+                inv.removeItem(i, n);
+                taken += n;
+            }
+        }
+        return taken;
     }
 
     /*

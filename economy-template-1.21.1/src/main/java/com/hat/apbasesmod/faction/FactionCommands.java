@@ -93,7 +93,7 @@ public class FactionCommands {
             return 0;
         }
         if (data.getFactionOf(player.getUUID()) != null) {
-            ctx.getSource().sendFailure(Component.literal("Ya pertenecés a una facción."));
+            ctx.getSource().sendFailure(Component.literal("Ya perteneces a una facción."));
             return 0;
         }
         if (data.nameTaken(name)) {
@@ -102,13 +102,13 @@ public class FactionCommands {
         }
 
         // El estandarte sale del que tengas en la mano principal (no se consume).
-        // Si no tenés ninguno, la facción arranca con uno blanco.
+        // Si no tienes ninguno, la facción arranca con uno blanco.
         ItemStack held = Faction.cleanBanner(player.getMainHandItem());
         boolean hasBanner = held != null;
         ItemStack banner = hasBanner ? held : new ItemStack(Items.WHITE_BANNER);
 
         data.create(name, player.getUUID(), banner);
-        String hint = hasBanner ? "" : " Sostené un estandarte y usá /faction banner para ponerle uno.";
+        String hint = hasBanner ? "" : " Sostén un estandarte y usa /faction banner para ponerle uno.";
         ctx.getSource().sendSuccess(() -> Component.literal("Creaste la facción " + name + "." + hint), false);
         return 1;
     }
@@ -120,7 +120,7 @@ public class FactionCommands {
         Faction mine = data.getFactionOf(player.getUUID());
 
         if (mine == null) {
-            ctx.getSource().sendFailure(Component.literal("No pertenecés a ninguna facción."));
+            ctx.getSource().sendFailure(Component.literal("No perteneces a ninguna facción."));
             return 0;
         }
         if (!mine.getOwner().equals(player.getUUID())) {
@@ -128,7 +128,7 @@ public class FactionCommands {
             return 0;
         }
         if (target.getUUID().equals(player.getUUID())) {
-            ctx.getSource().sendFailure(Component.literal("No podés invitarte a vos mismo."));
+            ctx.getSource().sendFailure(Component.literal("No puedes invitarte a ti mismo."));
             return 0;
         }
         if (data.getFactionOf(target.getUUID()) != null) {
@@ -140,7 +140,7 @@ public class FactionCommands {
         ctx.getSource().sendSuccess(
                 () -> Component.literal("Invitaste a " + target.getName().getString() + "."), false);
         target.sendSystemMessage(Component.literal(player.getName().getString()
-                + " te invitó a la facción " + mine.getName() + ". Usá /faction accept para unirte."));
+                + " te invitó a la facción " + mine.getName() + ". Usa /faction accept para unirte."));
         return 1;
     }
 
@@ -201,7 +201,7 @@ public class FactionCommands {
         FactionsData data = FactionsData.get(player.getServer());
         Faction joined = data.acceptInvite(player.getUUID());
         if (joined == null) {
-            player.sendSystemMessage(Component.literal("No tenés invitaciones pendientes.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("No tienes invitaciones pendientes.").withStyle(ChatFormatting.RED));
             return false;
         }
         player.sendSystemMessage(Component.literal("Te uniste a la facción " + joined.getName() + "."));
@@ -241,7 +241,7 @@ public class FactionCommands {
     private static Faction ownFactionOrFail(ServerPlayer player) {
         Faction mine = FactionsData.get(player.getServer()).getFactionOf(player.getUUID());
         if (mine == null) {
-            player.sendSystemMessage(Component.literal("No pertenecés a ninguna facción.").withStyle(ChatFormatting.RED));
+            player.sendSystemMessage(Component.literal("No perteneces a ninguna facción.").withStyle(ChatFormatting.RED));
             return null;
         }
         if (!mine.isOwner(player.getUUID())) {
@@ -257,7 +257,7 @@ public class FactionCommands {
         Faction mine = data.getFactionOf(player.getUUID());
 
         if (mine == null) {
-            player.sendSystemMessage(Component.literal("No pertenecés a ninguna facción."));
+            player.sendSystemMessage(Component.literal("No perteneces a ninguna facción."));
             return;
         }
         if (!mine.getOwner().equals(player.getUUID())) {
@@ -266,7 +266,7 @@ public class FactionCommands {
         }
         ItemStack banner = Faction.cleanBanner(player.getMainHandItem());
         if (banner == null) {
-            player.sendSystemMessage(Component.literal("Sostené un estandarte en la mano principal."));
+            player.sendSystemMessage(Component.literal("Sostén un estandarte en la mano principal."));
             return;
         }
         data.setBanner(player.getUUID(), banner);
@@ -279,11 +279,11 @@ public class FactionCommands {
         Faction mine = data.getFactionOf(player.getUUID());
 
         if (mine == null) {
-            player.sendSystemMessage(Component.literal("No pertenecés a ninguna facción."));
+            player.sendSystemMessage(Component.literal("No perteneces a ninguna facción."));
             return;
         }
         if (mine.getOwner().equals(player.getUUID())) {
-            player.sendSystemMessage(Component.literal("Sos el dueño: usá /faction disband para disolver la facción."));
+            player.sendSystemMessage(Component.literal("Eres el dueño: usa /faction disband para disolver la facción."));
             return;
         }
         data.leave(player.getUUID());
@@ -297,7 +297,7 @@ public class FactionCommands {
         Faction removed = data.disband(player.getUUID());
 
         if (removed == null) {
-            player.sendSystemMessage(Component.literal("No sos dueño de ninguna facción."));
+            player.sendSystemMessage(Component.literal("No eres dueño de ninguna facción."));
             return;
         }
         notifyMembers(player.getServer(), removed, "La facción " + removed.getName() + " fue disuelta.", null);

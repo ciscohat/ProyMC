@@ -8,6 +8,7 @@ import com.hat.apbasesmod.faction.Faction;
 import com.hat.apbasesmod.faction.FactionCommands;
 import com.hat.apbasesmod.faction.FactionsData;
 import com.hat.apbasesmod.menu.FactionMenu;
+import com.hat.apbasesmod.menu.Manual;
 import com.hat.apbasesmod.menu.MenuItems;
 import com.hat.apbasesmod.menu.ModMenu;
 import net.minecraft.ChatFormatting;
@@ -27,6 +28,7 @@ public final class AdminFactionMenu {
 
     public static void openList(ServerPlayer player) {
         ModMenu.Builder menu = ModMenu.builder(6, "Admin · Facciones", AdminFactionMenu::openList).opOnly();
+        menu.item(53, Manual.ADMIN_FACTION_LIST.item(player));
         FactionsData data = FactionsData.get(player.getServer());
 
         if (data.all().isEmpty()) {
@@ -58,6 +60,7 @@ public final class AdminFactionMenu {
         }
         String name = f.getName();
         ModMenu.Builder menu = ModMenu.builder(6, "Admin · " + name, p -> open(p, factionId)).opOnly();
+        menu.item(8, Manual.ADMIN_FACTION.item(player));
 
         menu.button(4, MenuItems.icon(f.getBanner(), name, ChatFormatting.GOLD,
                 "Dueño: " + MenuItems.playerName(player.getServer(), f.getOwner()),
@@ -66,7 +69,7 @@ public final class AdminFactionMenu {
                 "usarlo como estandarte de la facción."), (p, c) -> {
             ItemStack banner = Faction.cleanBanner(p.getMainHandItem());
             if (banner == null) {
-                p.sendSystemMessage(Component.literal("Sostené un estandarte en la mano.").withStyle(ChatFormatting.RED));
+                p.sendSystemMessage(Component.literal("Sostén un estandarte en la mano.").withStyle(ChatFormatting.RED));
             } else {
                 edit(p, factionId, x -> x.setBanner(banner));
                 p.sendSystemMessage(Component.literal("Estandarte actualizado."));
@@ -76,14 +79,14 @@ public final class AdminFactionMenu {
 
         menu.button(10, MenuItems.icon(Items.NAME_TAG, "Nombre", ChatFormatting.YELLOW,
                 name, "", "Clic: cambiar"), (p, c) -> MenuItems.promptCommand(p,
-                "Escribí el nombre nuevo (3 a 16 letras, números o _):", "/faction admin rename " + name + " "));
+                "Escribe el nombre nuevo (3 a 16 letras, números o _):", "/faction admin rename " + name + " "));
 
         List<String> desc = new ArrayList<>(f.getDescription().isEmpty()
                 ? List.of("Sin descripción.") : MenuItems.wrap(f.getDescription(), 36));
         desc.add("");
         desc.add("Clic: cambiar");
         menu.button(12, MenuItems.icon(Items.WRITABLE_BOOK, "Descripción", ChatFormatting.YELLOW, desc),
-                (p, c) -> MenuItems.promptCommand(p, "Escribí la descripción de la facción:",
+                (p, c) -> MenuItems.promptCommand(p, "Escribe la descripción de la facción:",
                         "/faction admin describe " + name + " "));
 
         Faction.Location loc = f.getLocation();
@@ -91,7 +94,7 @@ public final class AdminFactionMenu {
                 loc == null ? "Sin ubicación." : loc.dimensionName(),
                 loc == null ? "" : loc.coords(),
                 "",
-                "Clic: fijarla donde estás parado",
+                "Clic: fijarla donde estás",
                 "Shift + clic: quitarla"), (p, click) -> {
             if (click == ClickType.QUICK_MOVE) {
                 edit(p, factionId, x -> x.setLocation(null));
@@ -129,7 +132,7 @@ public final class AdminFactionMenu {
                     p.sendSystemMessage(Component.literal(who + " fue expulsado de " + name + "."));
                     ServerPlayer kicked = p.getServer().getPlayerList().getPlayer(member);
                     if (kicked != null) {
-                        kicked.sendSystemMessage(Component.literal("Un administrador te sacó de la facción " + name + "."));
+                        kicked.sendSystemMessage(Component.literal("Un administrador te expulsó de la facción " + name + "."));
                     }
                 }
                 open(p, factionId);
@@ -141,7 +144,7 @@ public final class AdminFactionMenu {
         menu.button(53, MenuItems.icon(Items.TNT, "Disolver facción", ChatFormatting.RED,
                 "Shift + clic para confirmar."), (p, click) -> {
             if (click != ClickType.QUICK_MOVE) {
-                p.sendSystemMessage(Component.literal("Mantené Shift y hacé clic para disolverla."));
+                p.sendSystemMessage(Component.literal("Mantén Shift y haz clic para disolverla."));
                 return;
             }
             Faction removed = FactionsData.get(p.getServer()).disbandById(factionId);

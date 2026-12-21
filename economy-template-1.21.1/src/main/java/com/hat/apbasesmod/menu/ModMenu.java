@@ -8,9 +8,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
@@ -65,7 +66,7 @@ public class ModMenu extends ChestMenu {
                 // El permiso se vuelve a comprobar en cada clic: si le sacaron el OP con el menú abierto, no sirve.
                 if (opOnly && !serverPlayer.hasPermissions(2)) {
                     serverPlayer.closeContainer();
-                    serverPlayer.sendSystemMessage(Component.literal("No tenés permiso.").withStyle(ChatFormatting.RED));
+                    serverPlayer.sendSystemMessage(Component.literal("No tienes permiso.").withStyle(ChatFormatting.RED));
                     return;
                 }
                 action.run(serverPlayer, clickType);
@@ -121,6 +122,12 @@ public class ModMenu extends ChestMenu {
             return this;
         }
 
+        /** Acción sin ícono propio: el slot se sigue viendo como parte del fondo. */
+        public Builder hidden(int slot, Action action) {
+            actions.put(slot, action);
+            return this;
+        }
+
         /** Ícono que abre otro menú. */
         public Builder link(int slot, ItemStack stack, Consumer<ServerPlayer> target) {
             return button(slot, stack, (player, click) -> target.accept(player));
@@ -147,12 +154,29 @@ public class ModMenu extends ChestMenu {
                 default -> MenuType.GENERIC_9x6;
             };
             if (opOnly && !player.hasPermissions(2)) {
-                player.sendSystemMessage(Component.literal("No tenés permiso.").withStyle(ChatFormatting.RED));
+                player.sendSystemMessage(Component.literal("No tienes permiso.").withStyle(ChatFormatting.RED));
                 return;
             }
-            player.openMenu(new SimpleMenuProvider(
-                    (id, inventory, p) -> new ModMenu(type, id, inventory, container, rows, actions, reopen, opOnly),
-                    title));
+            player.openMenu(new MenuProvider() {
+                @Override
+                public Component getDisplayName() {
+                    return title;
+                }
+
+                @Override
+                public AbstractContainerMenu createMenu(int id, Inventory inventory, Player p) {
+                    return new ModMenu(type, id, inventory, container, rows, actions, reopen, opOnly);
+                }
+
+                /**
+                 * Al pasar de un menú a otro no se le ordena al cliente cerrar el anterior: el nuevo lo reemplaza.
+                 * Si se cerrara, Minecraft volvería a capturar el mouse y lo dejaría en el centro de la pantalla.
+                 */
+                @Override
+                public boolean shouldTriggerClientSideContainerClosingOnOpen() {
+                    return false;
+                }
+            });
         }
     }
 }

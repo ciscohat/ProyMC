@@ -23,12 +23,10 @@ import net.minecraft.world.item.Items;
  * Menús de eventos para los jugadores:
  *  - Calendario del mes: cada día es un ícono con su número; los días con eventos se resaltan.
  *  - Lista de eventos (de un día, o los que no tienen fecha).
- *  - Ficha de un evento: descripción, premios, fecha, duración, inscriptos y el botón para inscribirse.
+ *  - Ficha de un evento: descripción, premios, fecha, duración, inscritos y el botón para inscribirse.
  */
 public final class EventMenu {
     private EventMenu() {}
-
-    private static final String[] WEEKDAYS = {"Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"};
 
     public static void open(ServerPlayer player) {
         openMonth(player, EventTimes.thisMonth());
@@ -49,8 +47,10 @@ public final class EventMenu {
     // --- Calendario ---
 
     /**
-     * Cofre de 6 filas: las columnas 1 a 7 son lunes a domingo y cada fila es una semana
-     * (6 filas alcanzan para cualquier mes). Las columnas 0 y 8 tienen los botones.
+     * Cofre de 6 filas: la primera tiene el manual y las flechas; las otras 5 son las semanas, con las
+     * columnas 1 a 7 de lunes a domingo. Las columnas 0 y 8 tienen los botones.
+     * Si el mes ocupa 6 semanas, los últimos días (uno o dos) van en los huecos de la primera semana,
+     * en su misma columna, como en los calendarios de papel.
      */
     public static void openMonth(ServerPlayer player, YearMonth month) {
         Consumer<ServerPlayer> reopen = p -> openMonth(p, month);
@@ -64,9 +64,15 @@ public final class EventMenu {
                 undated.add(e.getName());
                 continue;
             }
-            LocalDate date = EventTimes.toLocal(e.getStart()).toLocalDate();
-            if (YearMonth.from(date).equals(month)) {
-                byDay.computeIfAbsent(date.getDayOfMonth(), d -> new ArrayList<>()).add(e);
+            // Un evento largo aparece en todos los días que dura (también si empezó el mes anterior).
+            // El -1 evita contar un día de más cuando termina justo a medianoche.
+            LocalDate first = EventTimes.toLocal(e.getStart()).toLocalDate();
+            LocalDate last = EventTimes.toLocal(e.getEnd() - 1).toLocalDate();
+            for (int day = 1; day <= month.lengthOfMonth(); day++) {
+                LocalDate date = month.atDay(day);
+                if (!date.isBefore(first) && !date.isAfter(last)) {
+                    byDay.computeIfAbsent(day, d -> new ArrayList<>()).add(e);
+                }
             }
         }
         byDay.values().forEach(list -> list.sort(Comparator.comparingLong(ServerEvent::getStart)));
@@ -75,7 +81,7 @@ public final class EventMenu {
         int offset = month.atDay(1).getDayOfWeek().getValue() - 1; // lunes = 0
         for (int day = 1; day <= month.lengthOfMonth(); day++) {
             int cell = offset + day - 1;
-            int slot = (cell / 7) * 9 + (cell % 7) + 1;
+            int slot = (1 + cell / 7 % 5) * 9 + (cell % 7) + 1;
             LocalDate date = month.atDay(day);
             boolean isToday = date.equals(today);
             String title = EventTimes.dayTitle(date) + (isToday ? " (hoy)" : "");
@@ -91,7 +97,8 @@ public final class EventMenu {
             List<String> lore = new ArrayList<>();
             boolean anyActive = false;
             for (ServerEvent e : events) {
-                lore.add("• " + EventTimes.formatTime(e.getStart()) + "  " + e.getTitle()
+                boolean startsToday = EventTimes.toLocal(e.getStart()).toLocalDate().equals(date);
+                lore.add("• " + (startsToday ? EventTimes.formatTime(e.getStart()) : "Continúa:") + "  " + e.getTitle()
                         + (e.isActive() ? " (en curso)" : ""));
                 anyActive |= e.isActive();
             }
@@ -124,12 +131,7 @@ public final class EventMenu {
             menu.link(9, MenuItems.icon(Items.CLOCK, "Ir a hoy", ChatFormatting.AQUA,
                     EventTimes.dayTitle(today)), EventMenu::open);
         }
-        menu.item(17, MenuItems.icon(Items.OAK_SIGN, "Cómo leer el calendario", ChatFormatting.YELLOW,
-                "Cada fila es una semana: " + String.join(" ", WEEKDAYS),
-                "El número del ícono es el día del mes.",
-                "Libro = día con eventos.",
-                "Libro brillante = evento en curso u hoy.",
-                "Vidrio celeste = hoy."));
+        menu.item(4, Manual.CALENDAR.item(player));
         if (!undated.isEmpty()) {
             menu.link(53, MenuItems.icon(Items.WRITABLE_BOOK, "Eventos sin fecha", ChatFormatting.AQUA,
                     undated.size() + " evento(s)", "", "Clic: verlos"),
@@ -145,6 +147,7 @@ public final class EventMenu {
                                 Consumer<ServerPlayer> back) {
         Consumer<ServerPlayer> reopen = p -> openList(p, title, eventNames, back);
         ModMenu.Builder menu = ModMenu.builder(6, title, reopen);
+        menu.item(4, Manual.EVENT_LIST.item(player));
         EventsData data = EventsData.get(player.getServer());
 
         int slot = 9;
@@ -156,7 +159,7 @@ public final class EventMenu {
             List<String> lore = new ArrayList<>();
             lore.add(e.hasDate() ? EventTimes.formatDateTime(e.getStart()) : "Sin fecha");
             lore.add(e.isActive() ? "En curso" : "No iniciado");
-            lore.add("Inscriptos: " + e.getParticipants().size());
+            lore.add("Inscritos: " + e.getParticipants().size());
             lore.add("");
             lore.add("Clic: ver el evento");
             menu.link(slot++, MenuItems.icon(iconOf(e), e.getTitle(),
@@ -177,6 +180,7 @@ public final class EventMenu {
         }
         Consumer<ServerPlayer> reopen = p -> openDetail(p, eventName, back);
         ModMenu.Builder menu = ModMenu.builder(4, e.getTitle(), reopen);
+        menu.item(8, Manual.EVENT_DETAIL.item(player));
         long now = System.currentTimeMillis();
 
         String state = e.isActive() ? "En curso" : e.hasEnded(now) ? "Terminado" : "No iniciado";
@@ -207,13 +211,13 @@ public final class EventMenu {
         boolean joined = e.isParticipant(player.getUUID());
         if (joined) {
             menu.button(31, MenuItems.icon(Items.RED_DYE, "Desinscribirse", ChatFormatting.RED,
-                    "Estás inscripto en este evento.", "", "Clic: anular tu inscripción"), (p, click) -> {
+                    "Estás inscrito en este evento.", "", "Clic: anular tu inscripción"), (p, click) -> {
                 EventCommands.leave(p, eventName);
                 reopen.accept(p);
             });
         } else {
             menu.button(31, MenuItems.icon(Items.LIME_DYE, "Inscribirse", ChatFormatting.GREEN,
-                    "No estás inscripto.", "", "Clic: inscribirte en este evento"), (p, click) -> {
+                    "No estás inscrito.", "", "Clic: inscribirte en este evento"), (p, click) -> {
                 EventCommands.join(p, eventName);
                 reopen.accept(p);
             });

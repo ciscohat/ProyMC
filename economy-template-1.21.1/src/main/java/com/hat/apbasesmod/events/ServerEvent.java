@@ -13,7 +13,7 @@ import net.minecraft.world.item.BannerItem;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Un evento del servidor: nombre, título, descripción, fecha, duración, estado, premios e inscriptos.
+ * Un evento del servidor: nombre, título, descripción, fecha, duración, estado, premios e inscritos.
  * (Se llama ServerEvent y no GameEvent porque GameEvent ya existe en Minecraft.)
  *
  * La fecha es solo informativa (para el calendario): el evento se inicia y se detiene a mano.
@@ -21,6 +21,8 @@ import net.minecraft.world.item.ItemStack;
 public class ServerEvent {
     private static final int MAX_PRIZE_LINES = 6;
     public static final int DEFAULT_DURATION = 60;
+    public static final int DAY_MINUTES = 24 * 60;
+    private static final int MAX_DURATION = 365 * DAY_MINUTES;
 
     private final String name;              // id interno: sin espacios, se usa en los comandos
     private String title = "";              // título visible; vacío = se muestra el nombre
@@ -30,7 +32,7 @@ public class ServerEvent {
     private int durationMinutes = DEFAULT_DURATION;
     private final List<EventPrize> prizes = new ArrayList<>();
     private ItemStack icon = ItemStack.EMPTY; // vacío = se usa el ícono por defecto del menú
-    private final Set<UUID> participants = new LinkedHashSet<>(); // inscriptos, en orden de inscripción
+    private final Set<UUID> participants = new LinkedHashSet<>(); // inscritos, en orden de inscripción
     private final Set<UUID> awarded = new HashSet<>(); // jugadores que ya recibieron los premios
 
     public ServerEvent(String name) {
@@ -52,7 +54,22 @@ public class ServerEvent {
     public void setStart(long start) { this.start = Math.max(0, start); }
     public void clearDate() { this.start = 0; }
     public int getDurationMinutes() { return durationMinutes; }
-    public void setDurationMinutes(int minutes) { this.durationMinutes = Math.max(5, Math.min(minutes, 7 * 24 * 60)); }
+    public void setDurationMinutes(int minutes) { this.durationMinutes = Math.max(5, Math.min(minutes, MAX_DURATION)); }
+
+    /**
+     * Suma o resta un día. Desde menos de un día, sumar lo deja en 1 día justo (y no en "1 día 1 h");
+     * restar cuando queda un día o menos lo devuelve a la duración por defecto.
+     */
+    public void addDurationDays(int days) {
+        if (days > 0 && durationMinutes < DAY_MINUTES) {
+            setDurationMinutes(days * DAY_MINUTES);
+        } else if (days < 0 && durationMinutes + days * DAY_MINUTES <= 0) {
+            setDurationMinutes(DEFAULT_DURATION);
+        } else {
+            setDurationMinutes(durationMinutes + days * DAY_MINUTES);
+        }
+    }
+
     public long getEnd() { return start + durationMinutes * 60_000L; }
 
     /** Terminó según su fecha (los eventos sin fecha nunca "terminan" solos). */
@@ -122,7 +139,7 @@ public class ServerEvent {
         lines.add("Estado: " + (active ? "Activo" : "Inactivo"));
         lines.add("Fecha: " + (hasDate() ? EventTimes.formatDateTime(start) : "sin fecha"));
         lines.add("Duración: " + EventTimes.formatDuration(durationMinutes));
-        lines.add("Inscriptos: " + participants.size());
+        lines.add("Inscritos: " + participants.size());
         lines.add("Premios:");
         lines.addAll(prizeLines());
         if (!awarded.isEmpty()) {
