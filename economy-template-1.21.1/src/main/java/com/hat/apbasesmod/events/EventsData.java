@@ -5,11 +5,13 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 
 import com.hat.apbasesmod.APBasesMod;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
@@ -70,8 +72,11 @@ public class EventsData extends SavedData {
         for (ServerEvent e : events.values()) {
             CompoundTag et = new CompoundTag();
             et.putString("name", e.getName());
+            et.putString("title", e.getRawTitle());
             et.putString("description", e.getDescription());
             et.putBoolean("active", e.isActive());
+            et.putLong("start", e.getStart());
+            et.putInt("duration", e.getDurationMinutes());
             if (e.hasIcon()) {
                 et.put("icon", e.getIcon().save(registries));
             }
@@ -86,6 +91,18 @@ public class EventsData extends SavedData {
                 prizes.add(pt);
             }
             et.put("prizes", prizes);
+
+            ListTag awarded = new ListTag();
+            for (UUID player : e.getAwarded()) {
+                awarded.add(NbtUtils.createUUID(player));
+            }
+            et.put("awarded", awarded);
+
+            ListTag participants = new ListTag();
+            for (UUID player : e.getParticipants()) {
+                participants.add(NbtUtils.createUUID(player));
+            }
+            et.put("participants", participants);
             list.add(et);
         }
         tag.put("events", list);
@@ -98,8 +115,14 @@ public class EventsData extends SavedData {
         for (int i = 0; i < list.size(); i++) {
             CompoundTag et = list.getCompound(i);
             ServerEvent e = new ServerEvent(et.getString("name"));
+            e.setTitle(et.getString("title"));
             e.setDescription(et.getString("description"));
             e.setActive(et.getBoolean("active"));
+            e.setStart(et.getLong("start"));
+            // Los eventos guardados antes de existir la duración arrancan con la de por defecto.
+            if (et.contains("duration")) {
+                e.setDurationMinutes(et.getInt("duration"));
+            }
             if (et.contains("icon")) {
                 e.setIcon(ItemStack.parse(registries, et.get("icon")).orElse(ItemStack.EMPTY));
             }
@@ -115,6 +138,16 @@ public class EventsData extends SavedData {
                 if (!prize.isEmpty()) {
                     e.addPrize(prize);
                 }
+            }
+
+            // Los eventos guardados antes de esta versión no tienen "awarded": quedan sin entregas.
+            ListTag awarded = et.getList("awarded", Tag.TAG_INT_ARRAY);
+            for (int j = 0; j < awarded.size(); j++) {
+                e.markAwarded(NbtUtils.loadUUID(awarded.get(j)));
+            }
+            ListTag participants = et.getList("participants", Tag.TAG_INT_ARRAY);
+            for (int j = 0; j < participants.size(); j++) {
+                e.join(NbtUtils.loadUUID(participants.get(j)));
             }
             data.events.put(key(e.getName()), e);
         }

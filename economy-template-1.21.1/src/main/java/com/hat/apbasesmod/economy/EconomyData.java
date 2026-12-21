@@ -1,5 +1,6 @@
 package com.hat.apbasesmod.economy;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +29,11 @@ public class EconomyData extends SavedData {
 
     public long getBalance(UUID player) {
         return balances.getOrDefault(player, 0L);
+    }
+
+    /** Todos los saldos (solo lectura). */
+    public Map<UUID, Long> balances() {
+        return Collections.unmodifiableMap(balances);
     }
 
     public void add(UUID player, long amount) {

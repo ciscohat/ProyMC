@@ -33,39 +33,13 @@ public class EconomyCommands {
         // /bank withdraw <monto> -> saca monedas del banco
         dispatcher.register(Commands.literal("bank")
                 .then(Commands.literal("deposit")
-                        .executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            EconomyData data = EconomyData.get(ctx.getSource().getServer());
-
-                            long total = Coins.takeAllCoins(player);
-                            if (total == 0) {
-                                ctx.getSource().sendFailure(Component.literal("No tenés monedas en el inventario."));
-                                return 0;
-                            }
-                            data.add(player.getUUID(), total);
-                            long newBalance = data.getBalance(player.getUUID());
-                            ctx.getSource().sendSuccess(
-                                    () -> Component.literal("Depositaste " + total + ". Saldo: " + newBalance), false);
-                            return 1;
-                        }))
+                        .executes(ctx -> Bank.depositAll(ctx.getSource().getPlayerOrException()) > 0 ? 1 : 0))
                 .then(Commands.literal("withdraw")
+                        .then(Commands.literal("all")
+                                .executes(ctx -> Bank.withdrawAll(ctx.getSource().getPlayerOrException()) > 0 ? 1 : 0))
                         .then(Commands.argument("amount", LongArgumentType.longArg(1, Coins.MAX_WITHDRAW))
-                                .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    EconomyData data = EconomyData.get(ctx.getSource().getServer());
-                                    long amount = LongArgumentType.getLong(ctx, "amount");
-
-                                    // Primero se descuenta del banco, después se entregan las monedas.
-                                    if (!data.remove(player.getUUID(), amount)) {
-                                        ctx.getSource().sendFailure(Component.literal("Saldo insuficiente."));
-                                        return 0;
-                                    }
-                                    Coins.giveCoins(player, amount);
-                                    long newBalance = data.getBalance(player.getUUID());
-                                    ctx.getSource().sendSuccess(
-                                            () -> Component.literal("Retiraste " + amount + ". Saldo: " + newBalance), false);
-                                    return 1;
-                                }))));
+                                .executes(ctx -> Bank.withdraw(ctx.getSource().getPlayerOrException(),
+                                        LongArgumentType.getLong(ctx, "amount")) > 0 ? 1 : 0))));
 
         // /pay <jugador> <monto>
         dispatcher.register(Commands.literal("pay")

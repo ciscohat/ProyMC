@@ -1,12 +1,19 @@
 package com.hat.apbasesmod;
 
+import com.hat.apbasesmod.client.CowHatLayer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.CowRenderer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Cow;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
@@ -27,5 +34,21 @@ public class APBasesModClient {
         // Some client setup code
         APBasesMod.LOGGER.info("HELLO FROM CLIENT SETUP");
         APBasesMod.LOGGER.info("MINECRAFT NAME >> {}", Minecraft.getInstance().getUser().getName());
+    }
+
+    // --- Easter egg: sombreros para las vacas según su nombre ---
+
+    @SubscribeEvent
+    static void onRegisterModels(ModelEvent.RegisterAdditional event) {
+        CowHatLayer.HATS.values().forEach(event::register);
+    }
+
+    @SubscribeEvent
+    static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        // Si otro mod reemplazó cómo se dibuja la vaca, no se agrega el sombrero.
+        EntityRenderer<Cow> renderer = event.getRenderer(EntityType.COW);
+        if (renderer instanceof CowRenderer cowRenderer) {
+            cowRenderer.addLayer(new CowHatLayer(cowRenderer));
+        }
     }
 }
