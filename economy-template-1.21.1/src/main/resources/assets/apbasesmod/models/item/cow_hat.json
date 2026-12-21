@@ -1,0 +1,138 @@
+{
+  "credit": "apbasesmod",
+  "textures": {
+    "hat": "apbasesmod:item/cow_hat",
+    "particle": "apbasesmod:item/cow_hat"
+  },
+  "elements": [
+    {
+      "name": "ala",
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        1.25,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            10.0,
+            6.0,
+            10.5
+          ],
+          "texture": "#hat"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            10.0,
+            6.0,
+            10.5
+          ],
+          "texture": "#hat"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            10.0,
+            6.0,
+            10.5
+          ],
+          "texture": "#hat"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            10.0,
+            6.0,
+            10.5
+          ],
+          "texture": "#hat"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            4.0,
+            6.0,
+            10.0
+          ],
+          "texture": "#hat"
+        },
+        "down": {
+          "uv": [
+            0.0,
+            4.0,
+            6.0,
+            10.0
+          ],
+          "texture": "#hat"
+        }
+      }
+    },
+    {
+      "name": "copa",
+      "from": [
+        4,
+        1.25,
+        4
+      ],
+      "to": [
+        12,
+        8.25,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            4.0,
+            3.5
+          ],
+          "texture": "#hat"
+        },
+        "east": {
+          "uv": [
+            0.0,
+            0.0,
+            4.0,
+            3.5
+          ],
+          "texture": "#hat"
+        },
+        "south": {
+          "uv": [
+            0.0,
+            0.0,
+            4.0,
+            3.5
+          ],
+          "texture": "#hat"
+        },
+        "west": {
+          "uv": [
+            0.0,
+            0.0,
+            4.0,
+            3.5
+          ],
+          "texture": "#hat"
+        },
+        "up": {
+          "uv": [
+            4.0,
+            0.0,
+            8.0,
+            4.0
+          ],
+          "texture": "#hat"
+        }
+      }
+    }
+  ]
+}

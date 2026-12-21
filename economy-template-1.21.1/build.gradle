@@ -36,6 +36,9 @@ base {
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// JetBrains Runtime: permite recargar en caliente casi cualquier cambio de código
+// (métodos, campos y lambdas nuevas) sin reiniciar el juego. Gradle lo descarga solo.
+java.toolchain.vendor = JvmVendorSpec.JETBRAINS
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -56,6 +59,8 @@ neoForge {
             client()
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // Hot reload completo (solo funciona con la JetBrains Runtime de arriba).
+            jvmArgument '-XX:+AllowEnhancedClassRedefinition'
         }
 
         server {

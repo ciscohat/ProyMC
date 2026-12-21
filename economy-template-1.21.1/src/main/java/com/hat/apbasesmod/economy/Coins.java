@@ -5,15 +5,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 /* Valores de las monedas y utilidades para mover monedas entre inventario y banco. */
 public final class Coins {
     public static final long COPPER_VALUE = 1;
     public static final long SILVER_VALUE = 5;
-    public static final long GOLD_VALUE = 25;
+    public static final long GOLD_VALUE = 20;
 
-    // Tope por retiro, para no llenar el inventario ni el suelo de stacks.
+    // Tope por comando de retiro (igual solo se entrega lo que entra en el inventario).
     public static final long MAX_WITHDRAW = 1_000_000;
 
     private Coins() {} // clase de utilidades: no se instancia (como una static class de C#)
@@ -25,6 +24,29 @@ public final class Coins {
         if (item == ModItems.SILVER_COIN.get()) return SILVER_VALUE;
         if (item == ModItems.GOLD_COIN.get()) return GOLD_VALUE;
         return 0;
+    }
+
+    /*
+     * Expresa un monto con la menor cantidad de monedas: primero oro, lo que sobra en plata y el resto en cobre.
+     * Ejemplo: 48 -> "2 de oro, 1 de plata, 3 de cobre".
+     */
+    public static String breakdown(long amount) {
+        long gold = amount / GOLD_VALUE;
+        long rest = amount % GOLD_VALUE;
+        long silver = rest / SILVER_VALUE;
+        long copper = rest % SILVER_VALUE / COPPER_VALUE;
+        return gold + " de oro, " + silver + " de plata, " + copper + " de cobre";
+    }
+
+    /* Valor total de las monedas que el jugador lleva en el inventario (sin quitarlas). */
+    public static long inventoryValue(ServerPlayer player) {
+        Inventory inv = player.getInventory();
+        long total = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            total += unitValue(stack) * stack.getCount();
+        }
+        return total;
     }
 
     /* Quita todas las monedas del inventario y devuelve su valor total. */
@@ -42,25 +64,54 @@ public final class Coins {
         return total;
     }
 
-    /* Entrega el monto en monedas, usando la menor cantidad posible de cada tipo. */
-    public static void giveCoins(ServerPlayer player, long amount) {
-        long gold = amount / GOLD_VALUE;
-        long remainder = amount % GOLD_VALUE;
-        long silver = remainder / SILVER_VALUE;
-        long copper = remainder % SILVER_VALUE;
+    /*
+     * Entrega hasta `amount` en monedas, pero SOLO lo que entra en el inventario: nada cae al suelo.
+     * Va de mayor a menor valor (oro, plata, cobre) para entregar el máximo valor posible en el espacio libre.
+     * Devuelve el valor realmente entregado (puede ser menor que `amount`, o 0 si no hay lugar).
+     */
+    public static long giveCoinsThatFit(ServerPlayer player, long amount) {
+        Inventory inv = player.getInventory();
 
-        give(player, ModItems.GOLD_COIN.get(), gold);
-        give(player, ModItems.SILVER_COIN.get(), silver);
-        give(player, ModItems.COPPER_COIN.get(), copper);
+        long gold = giveThatFits(inv, ModItems.GOLD_COIN.get(), amount / GOLD_VALUE);
+        long rest = amount - gold * GOLD_VALUE;
+
+        long silver = giveThatFits(inv, ModItems.SILVER_COIN.get(), rest / SILVER_VALUE);
+        rest -= silver * SILVER_VALUE;
+
+        long copper = giveThatFits(inv, ModItems.COPPER_COIN.get(), rest / COPPER_VALUE);
+
+        return gold * GOLD_VALUE + silver * SILVER_VALUE + copper * COPPER_VALUE;
     }
 
-    private static void give(ServerPlayer player, Item item, long count) {
-        int maxStack = new ItemStack(item).getMaxStackSize();
-        while (count > 0) {
-            int n = (int) Math.min(count, maxStack);
-            // Lo mete al inventario; si no hay lugar, lo tira al suelo junto al jugador.
-            ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(item, n));
-            count -= n;
+    /* Mete hasta `wanted` unidades del ítem en el inventario principal. Devuelve cuántas entraron. */
+    private static long giveThatFits(Inventory inv, Item item, long wanted) {
+        if (wanted <= 0) {
+            return 0;
         }
+        ItemStack template = new ItemStack(item);
+        int maxStack = template.getMaxStackSize();
+
+        // Espacio disponible: huecos vacíos + lo que falta para completar stacks iguales ya existentes.
+        long room = 0;
+        for (ItemStack s : inv.items) {
+            if (s.isEmpty()) {
+                room += maxStack;
+            } else if (ItemStack.isSameItemSameComponents(s, template)) {
+                room += maxStack - s.getCount();
+            }
+        }
+
+        long toGive = Math.min(wanted, room);
+        long given = 0;
+        while (given < toGive) {
+            int chunk = (int) Math.min(toGive - given, maxStack);
+            ItemStack stack = new ItemStack(item, chunk);
+            inv.add(stack);                     // add() descuenta del stack lo que logró meter
+            given += chunk - stack.getCount();
+            if (!stack.isEmpty()) {
+                break; // no debería pasar (ya calculamos el espacio), pero nunca tiramos nada al suelo
+            }
+        }
+        return given;
     }
 }

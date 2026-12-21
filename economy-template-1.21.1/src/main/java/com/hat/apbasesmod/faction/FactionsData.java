@@ -1,12 +1,17 @@
 package com.hat.apbasesmod.faction;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 import com.hat.apbasesmod.APBasesMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -24,7 +29,8 @@ public class FactionsData extends SavedData {
     private final Map<UUID, Long> playerFaction = new HashMap<>();    // jugador -> id de su facción
     private long nextId = 1;
 
-    // Invitaciones pendientes (no se guardan en disco).
+    // Invitaciones pendientes: jugador invitado -> id de la facción.
+    // Se guardan en disco y no vencen: se pueden aceptar en cualquier momento, incluso tras reiniciar.
     private final Map<UUID, Long> invites = new HashMap<>();
 
     public static FactionsData get(MinecraftServer server) {
@@ -37,6 +43,21 @@ public class FactionsData extends SavedData {
     public Faction getFactionOf(UUID player) {
         Long id = playerFaction.get(player);
         return id == null ? null : factions.get(id);
+    }
+
+    public Faction get(long id) {
+        return factions.get(id);
+    }
+
+    public Faction findByName(String name) {
+        return factions.values().stream().filter(f -> f.getName().equalsIgnoreCase(name)).findFirst().orElse(null);
+    }
+
+    /** Todas las facciones ordenadas por nombre (para los menús). */
+    public List<Faction> sorted() {
+        List<Faction> list = new ArrayList<>(factions.values());
+        list.sort(Comparator.comparing(f -> f.getName().toLowerCase(Locale.ROOT)));
+        return list;
     }
 
     public boolean nameTaken(String name) {
@@ -78,10 +99,14 @@ public class FactionsData extends SavedData {
 
     public void invite(UUID invitee, long factionId) {
         invites.put(invitee, factionId);
+        setDirty();
     }
 
     public Faction acceptInvite(UUID player) {
         Long factionId = invites.remove(player);
+        if (factionId != null) {
+            setDirty(); // la invitación se consume (se haya podido unir o no)
+        }
         if (factionId == null || playerFaction.containsKey(player)) {
             return null;
         }
@@ -109,6 +134,27 @@ public class FactionsData extends SavedData {
     public Faction disband(UUID owner) {
         Faction faction = getFactionOf(owner);
         if (faction == null || !faction.getOwner().equals(owner)) {
+            return null;
+        }
+        return disbandById(faction.getId());
+    }
+
+    /** Expulsa a un miembro (no al dueño). Lo usa el menú de administrador. */
+    public boolean kick(long factionId, UUID player) {
+        Faction faction = factions.get(factionId);
+        if (faction == null || faction.isOwner(player) || !faction.getMembers().contains(player)) {
+            return false;
+        }
+        faction.removeMember(player);
+        playerFaction.remove(player);
+        setDirty();
+        return true;
+    }
+
+    /** Disuelve una facción sin importar quién lo pida. Lo usa el menú de administrador. */
+    public Faction disbandById(long factionId) {
+        Faction faction = factions.get(factionId);
+        if (faction == null) {
             return null;
         }
         for (UUID member : faction.getMembers()) {
@@ -141,9 +187,27 @@ public class FactionsData extends SavedData {
                 members.add(mt);
             }
             ft.put("members", members);
+
+            ft.putString("description", f.getDescription());
+            Faction.Location loc = f.getLocation();
+            if (loc != null) {
+                CompoundTag lt = new CompoundTag();
+                lt.putString("dimension", loc.dimension());
+                lt.putLong("pos", loc.pos().asLong());
+                ft.put("location", lt);
+            }
             list.add(ft);
         }
         tag.put("factions", list);
+
+        ListTag inviteList = new ListTag();
+        invites.forEach((player, factionId) -> {
+            CompoundTag it = new CompoundTag();
+            it.putUUID("player", player);
+            it.putLong("faction", factionId);
+            inviteList.add(it);
+        });
+        tag.put("invites", inviteList);
         return tag;
     }
 
@@ -168,9 +232,26 @@ public class FactionsData extends SavedData {
                 f.addMember(members.getCompound(j).getUUID("uuid"));
             }
 
+            f.setDescription(ft.getString("description"));
+            if (ft.contains("location")) {
+                CompoundTag lt = ft.getCompound("location");
+                f.setLocation(new Faction.Location(lt.getString("dimension"), BlockPos.of(lt.getLong("pos"))));
+            }
+
             data.factions.put(f.getId(), f);
             for (UUID member : f.getMembers()) {
                 data.playerFaction.put(member, f.getId());
+            }
+        }
+
+        // Invitaciones: se descartan las de facciones que ya no existen o de jugadores que ya tienen facción.
+        ListTag inviteList = tag.getList("invites", Tag.TAG_COMPOUND);
+        for (int i = 0; i < inviteList.size(); i++) {
+            CompoundTag it = inviteList.getCompound(i);
+            UUID player = it.getUUID("player");
+            long factionId = it.getLong("faction");
+            if (data.factions.containsKey(factionId) && !data.playerFaction.containsKey(player)) {
+                data.invites.put(player, factionId);
             }
         }
         return data;
